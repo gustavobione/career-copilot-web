@@ -76,6 +76,20 @@ describe("ProfileImportForm", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("depois do sucesso, o foco continua no botão", async () => {
+    action.mockResolvedValue({ status: "ok" });
+    render(<ProfileImportForm />);
+    const user = await submit();
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Perfil importado."));
+    // A browser drops the focus of a natively disabled button; jsdom does not.
+    expect(button()).not.toHaveAttribute("disabled");
+    expect(button()).toHaveAttribute("aria-disabled", "true");
+    expect(button()).toHaveFocus();
+    await user.click(button());
+    expect(action).toHaveBeenCalledOnce();
+  });
+
   it("API fora do ar → diz como ligá-la e mantém o texto", async () => {
     action.mockResolvedValue({ status: "offline" });
     render(<ProfileImportForm />);

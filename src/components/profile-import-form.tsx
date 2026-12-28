@@ -87,8 +87,9 @@ export function ProfileImportForm({ replaces = false }: { replaces?: boolean }) 
         <Button
           type="submit"
           disabled={pending || !yaml.trim()}
-          // Keeps the keyboard focus on the button while sending.
-          focusableWhenDisabled={pending}
+          // A natively disabled button drops the keyboard focus: while sending, and after a
+          // success empties the text.
+          focusableWhenDisabled={pending || state.status === "ok"}
           aria-describedby={replaces ? `${id}-replaces` : undefined}
           className="aria-disabled:opacity-50"
         >
