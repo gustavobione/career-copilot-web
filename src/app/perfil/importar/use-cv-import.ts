@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { reason, UNEXPECTED, type Failure } from "@/app/perfil/importar/failure";
+import { reason, UNEXPECTED, type Failure } from "@/lib/api/failure";
 import { isConnected, useClaudeStatus } from "@/app/perfil/importar/use-claude-status";
 import { textError, useCvFiles, type ReadFile } from "@/app/perfil/importar/use-cv-files";
 import { useDraftChoice, type PageDraft } from "@/app/perfil/importar/use-draft-choice";

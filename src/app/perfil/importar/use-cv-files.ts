@@ -1,6 +1,6 @@
 // The chosen PDFs: reading them on the PC and what the owner changes before sending.
 import { useEffect, useRef, useState } from "react";
-import { reason, UNEXPECTED } from "@/app/perfil/importar/failure";
+import { reason, UNEXPECTED } from "@/lib/api/failure";
 import { cleanTerm, hideTerm, showTerms, termKey } from "@/app/perfil/importar/hide-term";
 import { readCvPdf, type CvText } from "@/lib/api/browser";
 

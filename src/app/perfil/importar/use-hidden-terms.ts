@@ -1,6 +1,6 @@
 // The terms the API keeps and hides in every import, which the owner can take back.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { reason, UNEXPECTED } from "@/app/perfil/importar/failure";
+import { reason, UNEXPECTED } from "@/lib/api/failure";
 import { getHiddenTerms, removeHiddenTerm, type HiddenTerm } from "@/lib/api/browser";
 
 export const LOAD_FAILED = "Não consegui carregar os termos ocultos.";
