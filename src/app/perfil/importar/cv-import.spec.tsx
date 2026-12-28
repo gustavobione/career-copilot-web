@@ -123,13 +123,51 @@ describe("1. escolher", () => {
     expect(status).toHaveBeenCalledTimes(2);
   });
 
-  it("com rascunho avisa que ele será substituído e deixa continuar", () => {
-    setup({ hasDraft: true });
-    expect(screen.getByText(/substitui esse rascunho/)).toBeInTheDocument();
+  it.each([
+    [false, ["Juntar à revisão em andamento", "Começar do zero"]],
+    [true, ["Juntar à revisão em andamento", "Começar do zero", "Juntar ao perfil atual"]],
+  ])("com rascunho, juntar à revisão vem primeiro e marcado (perfil: %s)", (hasProfile, names) => {
+    setup({ hasDraft: true, hasProfile });
+    const radios = screen.getAllByRole<HTMLInputElement>("radio");
+    expect(radios.map((radio) => radio.closest("label")!.textContent)).toEqual(names);
+    expect(radios[0]).toBeChecked();
+    expect(screen.queryByText(/substitui esse rascunho/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Continuar a revisão" })).toHaveAttribute(
       "href",
       "/perfil/editar",
     );
+  });
+
+  it.each(["Começar do zero", "Juntar ao perfil atual"])(
+    'com rascunho, "%s" avisa que ele será substituído',
+    async (name) => {
+      const { user } = setup({ hasDraft: true, hasProfile: true });
+      await user.click(screen.getByRole("radio", { name }));
+      expect(screen.getByText(/substitui esse rascunho/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Continuar a revisão" })).toBeInTheDocument();
+    },
+  );
+
+  it("juntar à revisão envia sem começar rascunho", async () => {
+    const { user } = await review(["qa.pdf"], { hasDraft: true });
+    await user.click(sendButton());
+    await screen.findByRole("link", { name: "Revisar o perfil" });
+    expect(sentNames()).toEqual(["qa.pdf"]);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Começar do zero", "EMPTY"],
+    ["Juntar ao perfil atual", "PROFILE"],
+  ])('com rascunho, "%s" começa outro', async (name, from) => {
+    const { user } = setup({ hasDraft: true, hasProfile: true });
+    await user.click(screen.getByRole("radio", { name }));
+    await user.upload(screen.getByLabelText("CVs em PDF"), pdf("qa.pdf"));
+    await user.click(button(/^Ler/));
+    await screen.findByRole("textbox", { name: /qa\.pdf/ });
+    await user.click(sendButton());
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(start).toHaveBeenCalledExactlyOnceWith(from, expect.any(AbortSignal));
   });
 
   it("com perfil, começa do zero por padrão", async () => {
@@ -152,6 +190,116 @@ describe("1. escolher", () => {
 });
 
 describe("2. conferir", () => {
+  const alsoSent =
+    "Para ligar os CVs em inglês, os textos em português que já estão no perfil também vão, sem esses dados.";
+
+  it("começando do zero, não fala de textos do perfil", async () => {
+    await review(["qa.pdf"], { hasProfile: true });
+    expect(screen.queryByText(alsoSent)).not.toBeInTheDocument();
+  });
+
+  it("juntando à revisão, avisa que os textos em português também vão", async () => {
+    await review(["qa.pdf"], { hasDraft: true });
+    expect(screen.getByText(alsoSent)).toBeInTheDocument();
+    expect(sendButton()).toHaveAccessibleDescription(new RegExp("também vão"));
+  });
+
+  it("juntando ao perfil, também avisa", async () => {
+    const { user } = await review(["qa.pdf"], { hasProfile: true });
+    await user.click(button("Voltar"));
+    await user.click(screen.getByRole("radio", { name: "Juntar ao perfil atual" }));
+    await user.click(button("Continuar"));
+    expect(screen.getByText(alsoSent)).toBeInTheDocument();
+  });
+
+  it("o termo que só está em um CV vai na lista hidden de todos", async () => {
+    read.mockImplementation(async (file) => ({
+      ok: true,
+      data: { ...cvText(file.name), text: file.name === "qa.pdf" ? "Na Acme" : "At work" },
+    }));
+    const { user } = await review(["qa.pdf", "en.pdf"]);
+    await user.type(screen.getByRole("textbox", { name: "Ocultar também" }), "Acme{Enter}");
+    // Listed only where the placeholder is.
+    expect(fileRow("qa.pdf")).toHaveTextContent("[OUTRO_1] Acme");
+    expect(fileRow("en.pdf")).not.toHaveTextContent("Acme");
+
+    await user.click(sendButton());
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    for (const [body] of send.mock.calls) {
+      expect(body.hidden).toContainEqual({ placeholder: "[OUTRO_1]", value: "Acme", kind: "OUTRO" });
+    }
+  });
+
+  it("a lista e a contagem só têm as marcas que estão no texto", async () => {
+    await review();
+    expect(screen.getByText("Ocultado (2)")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.clear(textOf("qa.pdf"));
+    await user.type(textOf("qa.pdf"), "[[EMAIL_1]");
+    expect(screen.getByText("Ocultado (1)")).toBeInTheDocument();
+    expect(fileRow("qa.pdf")).not.toHaveTextContent("[NOME_1]");
+  });
+
+  it('a leitura que falhou tem "Tentar de novo", sem perder as edições dos outros', async () => {
+    let failed = false;
+    read.mockImplementation(async (file) => {
+      if (file.name === "ruim.pdf" && !failed) {
+        failed = true;
+        return { ok: false, kind: "offline" };
+      }
+      return { ok: true, data: cvText(file.name) };
+    });
+    const { user } = setup();
+    await user.upload(screen.getByLabelText("CVs em PDF"), [pdf("ruim.pdf"), pdf("qa.pdf")]);
+    await user.click(button(/^Ler/));
+    await screen.findByRole("textbox", { name: /qa\.pdf/ });
+    await user.type(screen.getByRole("textbox", { name: "Ocultar também" }), "Nimbus{Enter}");
+    await user.type(textOf("qa.pdf"), " mais");
+
+    await user.click(within(fileRow("ruim.pdf")).getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(textOf("ruim.pdf")).toBeInTheDocument());
+    expect(textOf("qa.pdf").value).toMatch(/ mais$/);
+    // What was hidden before is hidden in this one too.
+    expect(textOf("ruim.pdf").value).toContain("na [OUTRO_1]");
+    expect(screen.getByRole("heading", { name: "ruim.pdf" })).toHaveFocus();
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it("enquanto lê de novo, o botão continua com o foco", async () => {
+    read.mockResolvedValueOnce({ ok: false, kind: "offline" });
+    const { user } = setup();
+    await user.upload(screen.getByLabelText("CVs em PDF"), pdf("qa.pdf"));
+    await user.click(button(/^Ler/));
+    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    read.mockReturnValueOnce(new Promise(() => {}));
+    await user.click(retry);
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute("aria-disabled", "true");
+    expect(retry).not.toHaveAttribute("disabled");
+  });
+
+  it('"Tentar de novo" do Claude fica na tela e com o foco enquanto pergunta', async () => {
+    status.mockResolvedValueOnce(disconnected);
+    const { user } = setup();
+    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+
+    let answer!: (result: typeof disconnected) => void;
+    status.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await user.click(retry);
+    expect(screen.getByText("Verificando o Claude…")).toBeInTheDocument();
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute("aria-disabled", "true");
+    expect(retry).not.toHaveAttribute("disabled");
+
+    await act(async () => answer(disconnected));
+    expect(retry).toHaveFocus();
+    expect(retry).not.toHaveAttribute("aria-disabled", "true");
+
+    await user.click(retry);
+    expect(await screen.findByText("Claude conectado.")).toBeInTheDocument();
+    expect(heading("Escolher os CVs")).toHaveFocus();
+  });
+
   it("lê um PDF por vez e só envia depois de todos", async () => {
     let answer!: (result: ApiResult<CvText>) => void;
     read.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
@@ -221,8 +369,10 @@ describe("2. conferir", () => {
     const { user } = await review();
     await user.type(screen.getByRole("textbox", { name: "Ocultar também" }), "Zeta{Enter}");
     // On the screen, and announced.
-    expect(screen.getAllByText('Não achei "Zeta" em nenhum CV.')).toHaveLength(2);
-    expect(screen.getByRole("status")).toHaveTextContent('Não achei "Zeta" em nenhum CV.');
+    const message =
+      'Não achei "Zeta" em nenhum CV. Se estiver no seu perfil, também não será enviado.';
+    expect(screen.getAllByText(message)).toHaveLength(2);
+    expect(screen.getByRole("status")).toHaveTextContent(message);
     expect(screen.getByRole("textbox", { name: "Ocultar também" })).toHaveValue("Zeta");
   });
 
@@ -287,6 +437,7 @@ describe("2. conferir", () => {
     await user.click(button(/^Ler/));
     await screen.findByRole("textbox", { name: /^Texto que vai/ });
     expect(screen.getByText("O PDF tem mais de 5 MB.")).toBeInTheDocument();
+    expect(queryButton("Tentar de novo")).not.toBeInTheDocument();
     expect(read).toHaveBeenCalledOnce();
     expect(screen.getAllByRole("heading", { name: "cv.pdf" })).toHaveLength(2);
   });
@@ -419,7 +570,9 @@ describe("3. organizar", () => {
     const { user } = await review(["a.pdf", "b.pdf"]);
     await user.click(sendButton());
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 de 2 prontos."));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("1 de 2 prontos. 1 com erro."),
+    );
     expect(sentNames()).toEqual(["a.pdf", "b.pdf"]);
     expect(fileRow("a.pdf")).toHaveTextContent("Erro");
     expect(fileRow("a.pdf")).toHaveTextContent("O Claude demorou demais.");
@@ -490,9 +643,32 @@ describe("3. organizar", () => {
     expect(button(/^Ler/)).toBeDisabled();
     expect(refresh).toHaveBeenCalledOnce();
 
-    // What the refreshed page passes down.
-    rerender(<CvImport hasProfile={false} hasDraft />);
+    // Before the refreshed page arrives, the screen already knows about the draft.
     expect(screen.getByRole("link", { name: "Continuar a revisão" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Juntar à revisão em andamento" })).toBeChecked();
+    rerender(<CvImport hasProfile={false} hasDraft />);
+    expect(screen.getByRole("radio", { name: "Juntar à revisão em andamento" })).toBeChecked();
+
+    start.mockClear();
+    send.mockClear();
+    await user.upload(screen.getByLabelText("CVs em PDF"), pdf("outro.pdf"));
+    await user.click(button(/^Ler/));
+    await screen.findByRole("textbox", { name: /outro\.pdf/ });
+    await user.click(sendButton());
+    await waitFor(() => expect(sentNames()).toEqual(["outro.pdf"]));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("uma escolha que apagou o rascunho não vale para o envio seguinte", async () => {
+    const { user } = setup({ hasDraft: true });
+    await user.click(screen.getByRole("radio", { name: "Começar do zero" }));
+    await user.upload(screen.getByLabelText("CVs em PDF"), pdf("qa.pdf"));
+    await user.click(button(/^Ler/));
+    await screen.findByRole("textbox", { name: /qa\.pdf/ });
+    await user.click(sendButton());
+    await user.click(await screen.findByRole("button", { name: "Importar outros PDFs" }));
+    expect(screen.getByRole("radio", { name: "Juntar à revisão em andamento" })).toBeChecked();
+    expect(start).toHaveBeenCalledOnce();
   });
 
   it("não mostra os valores ocultos depois do envio", async () => {

@@ -1,93 +1,41 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { reason, UNEXPECTED, type Failure } from "@/app/perfil/importar/failure";
 import { isConnected, useClaudeStatus } from "@/app/perfil/importar/use-claude-status";
-import { hideTerm } from "@/app/perfil/importar/hide-term";
-import {
-  importCv,
-  readCvPdf,
-  startDraft,
-  type ApiError,
-  type ApiResult,
-  type CvText,
-  type DraftSource,
-} from "@/lib/api/browser";
+import { textError, useCvFiles, type ReadFile } from "@/app/perfil/importar/use-cv-files";
+import { importCv, startDraft, type ApiError, type DraftSource } from "@/lib/api/browser";
 
-// The same limits as the API. Above 5 MB it answers while the body is still going up,
-// which a browser may report as a network failure.
-const MAX_PDF_BYTES = 5 * 1024 * 1024;
-const MAX_TEXT = 60_000;
 const MAX_FILE_NAME = 200;
-
-const UNEXPECTED = "Resposta inesperada da API.";
-const OFFLINE = "A API não está rodando.";
 
 export type Step = "choose" | "review" | "send";
 
-export type CvFile = {
-  id: number;
-  name: string;
-  file: File;
-  read: "reading" | "ok" | "error";
-  readError: string;
-  /** What `/cv-import/pdf` answered, as the owner left it. */
-  cv: CvText | null;
-  status: "pending" | "sending" | "done" | "error";
-  sendError: string;
-};
-
-export type ReadFile = CvFile & { cv: CvText };
+/** Where the CVs go: `DRAFT` adds to the review in progress, the others start one. */
+export type Source = "DRAFT" | DraftSource;
 
 /** Why the queue stopped before the end. */
 export type Stop = { kind: "offline" | "canceled" } | { kind: "error"; message: string };
 
-export function textError(text: string) {
-  if (!text.trim()) return "O texto está vazio.";
-  if (text.length > MAX_TEXT) return "O texto passa de 60 mil caracteres.";
-  return "";
-}
-
-export function useCvImport() {
+export function useCvImport(serverHasDraft: boolean) {
   const claude = useClaudeStatus();
   const router = useRouter();
+  const cvFiles = useCvFiles();
+  const { setFiles, patch, ready, reading } = cvFiles;
   const [step, setStep] = useState<Step>("choose");
-  const [from, setFrom] = useState<DraftSource>("EMPTY");
-  const [chosen, setChosen] = useState<File[]>([]);
-  const [files, setFiles] = useState<CvFile[]>([]);
-  const [term, setTerm] = useState("");
-  const [termMessage, setTermMessage] = useState("");
+  const [picked, setPicked] = useState<Source | null>(null);
+  /** A draft started here, which the page may not know about yet. */
+  const [drafted, setDrafted] = useState(false);
   /** Ids in the order they are sent, fixed when the send starts. */
   const [queue, setQueue] = useState<number[]>([]);
   const [running, setRunning] = useState(false);
   const [stop, setStop] = useState<Stop | null>(null);
   const [startError, setStartError] = useState("");
   const [announcement, setAnnouncement] = useState("");
-  const nextId = useRef(0);
   const sending = useRef<AbortController | null>(null);
 
-  const patch = (id: number, changes: Partial<CvFile>) =>
-    setFiles((current) =>
-      current.map((file) => (file.id === id ? { ...file, ...changes } : file)),
-    );
-
-  // One PDF at a time. As an effect, it resumes if the screen is hidden and shown again.
-  const unread = files.find((file) => file.read === "reading");
-  useEffect(() => {
-    if (!unread) return;
-    const controller = new AbortController();
-    const finish = (changes: Partial<CvFile>) => {
-      if (!controller.signal.aborted) patch(unread.id, changes);
-    };
-    readCvPdf(unread.file, controller.signal).then(
-      (result) =>
-        finish(
-          result.ok
-            ? { read: "ok", cv: result.data }
-            : { read: "error", readError: reason(result) },
-        ),
-      () => finish({ read: "error", readError: UNEXPECTED }),
-    );
-    return () => controller.abort();
-  }, [unread]);
+  const hasDraft = serverHasDraft || drafted;
+  // Starting over erases the review, so it has to be chosen.
+  const fallback: Source = hasDraft ? "DRAFT" : "EMPTY";
+  const from = picked === null || (picked === "DRAFT" && !hasDraft) ? fallback : picked;
 
   // Leaving the screen cancels the import.
   useEffect(() => () => sending.current?.abort(), []);
@@ -100,63 +48,16 @@ export function useCvImport() {
   }, [running]);
 
   function readChosen() {
-    if (chosen.length > 0) {
-      setFiles(
-        chosen.map((file) => {
-          const tooBig = file.size > MAX_PDF_BYTES;
-          return {
-            id: nextId.current++,
-            name: file.name,
-            file,
-            read: tooBig ? "error" : "reading",
-            readError: tooBig ? "O PDF tem mais de 5 MB." : "",
-            cv: null,
-            status: "pending",
-            sendError: "",
-          };
-        }),
-      );
-      setChosen([]);
-      setTermMessage("");
-    }
+    cvFiles.readChosen();
     setStartError("");
     setStep("review");
   }
 
-  function edit(id: number, changes: Partial<Pick<CvText, "text" | "lang">>) {
-    setFiles((current) =>
-      current.map((file) =>
-        file.id === id && file.cv ? { ...file, cv: { ...file.cv, ...changes } } : file,
-      ),
-    );
-  }
-
   function hide() {
-    const value = term.trim();
-    if (!value) return;
-    const read = files.filter((file): file is ReadFile => file.cv !== null);
-    const result = hideTerm(
-      read.map((file) => ({ id: file.id, text: file.cv.text, hidden: file.cv.hidden })),
-      value,
-    );
-    if (result.found) {
-      const changed = new Map(result.files.map((file) => [file.id, file]));
-      setFiles((current) =>
-        current.map((file) => {
-          const content = changed.get(file.id);
-          if (!file.cv || !content) return file;
-          return { ...file, cv: { ...file.cv, text: content.text, hidden: content.hidden } };
-        }),
-      );
-      setTerm("");
-    }
-    const message = result.found ? `"${value}" foi ocultado.` : `Não achei "${value}" em nenhum CV.`;
-    setTermMessage(message);
-    setAnnouncement(message);
+    const message = cvFiles.hide();
+    if (message) setAnnouncement(message);
   }
 
-  const ready = files.filter((file): file is ReadFile => file.cv !== null);
-  const reading = unread !== undefined;
   const canSend =
     isConnected(claude.status) &&
     !running &&
@@ -164,27 +65,35 @@ export function useCvImport() {
     ready.length > 0 &&
     ready.every((file) => !textError(file.cv.text));
 
+  /** Returns whether there is a draft to send to; says why when there is not. */
+  async function prepareDraft(source: DraftSource, signal: AbortSignal) {
+    setAnnouncement("Preparando o rascunho…");
+    let failure = "";
+    try {
+      const result = await startDraft(source, signal);
+      if (!result.ok) failure = reason(result);
+    } catch {
+      failure = UNEXPECTED;
+    }
+    if (signal.aborted || failure) {
+      setRunning(false);
+      setStartError(signal.aborted ? "" : failure);
+      setAnnouncement("");
+      return false;
+    }
+    setDrafted(true);
+    // The next send adds to this draft unless chosen otherwise.
+    setPicked(null);
+    return true;
+  }
+
   async function send() {
     if (!canSend) return;
     const controller = new AbortController();
     sending.current = controller;
     setRunning(true);
     setStartError("");
-    setAnnouncement("Preparando o rascunho…");
-
-    let failure = "";
-    try {
-      const result = await startDraft(from, controller.signal);
-      if (!result.ok) failure = reason(result);
-    } catch {
-      failure = UNEXPECTED;
-    }
-    if (controller.signal.aborted || failure) {
-      setRunning(false);
-      setStartError(controller.signal.aborted ? "" : failure);
-      setAnnouncement("");
-      return;
-    }
+    if (from !== "DRAFT" && !(await prepareDraft(from, controller.signal))) return;
 
     // Portuguese first: the English version is matched against it.
     const ordered = [
@@ -213,6 +122,7 @@ export function useCvImport() {
   async function run(all: ReadFile[], todo: ReadFile[], controller: AbortController) {
     const { signal } = controller;
     let done = all.length - todo.length;
+    let failed = 0;
     let stopped: Stop | null = null;
     setStop(null);
     for (const file of todo) patch(file.id, { status: "pending", sendError: "" });
@@ -238,15 +148,21 @@ export function useCvImport() {
           if (result.kind === "error" && result.error.code === "LLM_UNAVAILABLE") claude.check();
           break;
         }
+        failed += 1;
         patch(file.id, { status: "error", sendError: reason(result) });
       } catch {
-        if (signal.aborted) patch(file.id, { status: "pending" });
-        else patch(file.id, { status: "error", sendError: UNEXPECTED });
+        if (signal.aborted) {
+          patch(file.id, { status: "pending" });
+          continue;
+        }
+        failed += 1;
+        patch(file.id, { status: "error", sendError: UNEXPECTED });
       }
     }
 
     if (signal.aborted && done < all.length) stopped = { kind: "canceled" };
-    const count = `${done} de ${all.length} prontos.`;
+    const errors = failed > 0 ? ` ${failed} com erro.` : "";
+    const count = `${done} de ${all.length} prontos.${errors}`;
     setStop(stopped);
     setAnnouncement(stopped?.kind === "canceled" ? `Envio cancelado. ${count}` : count);
     setRunning(false);
@@ -258,7 +174,7 @@ export function useCvImport() {
 
   function back() {
     setStep("choose");
-    setTermMessage("");
+    cvFiles.clearTermMessage();
     setAnnouncement("");
     // The page looked for a draft before a send started one.
     router.refresh();
@@ -268,24 +184,18 @@ export function useCvImport() {
     setFiles([]);
     setQueue([]);
     setStop(null);
+    setPicked(null);
     back();
   }
 
   return {
+    ...cvFiles,
     claude,
     step,
+    hasDraft,
     from,
-    setFrom,
-    chosen,
-    setChosen,
-    files,
-    ready,
-    reading,
+    setFrom: setPicked,
     readChosen,
-    edit,
-    term,
-    setTerm,
-    termMessage,
     hide,
     canSend,
     send,
@@ -302,14 +212,6 @@ export function useCvImport() {
 }
 
 export type CvImportState = ReturnType<typeof useCvImport>;
-
-type Failure = Extract<ApiResult<unknown>, { ok: false }>;
-
-function reason(failure: Failure) {
-  if (failure.kind === "offline") return OFFLINE;
-  const { message, issues = [] } = failure.error;
-  return [message, ...issues.map((issue) => issue.message)].join(" ");
-}
 
 /** These would fail for every other file too; the rest is about this file only. */
 function stopFor(failure: Failure): Stop | null {

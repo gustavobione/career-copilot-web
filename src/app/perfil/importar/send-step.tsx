@@ -2,7 +2,8 @@ import type { Ref } from "react";
 import Link from "next/link";
 import { ClaudeConnection } from "@/app/perfil/importar/claude-connection";
 import { isConnected } from "@/app/perfil/importar/use-claude-status";
-import type { CvFile, CvImportState } from "@/app/perfil/importar/use-cv-import";
+import type { CvFile } from "@/app/perfil/importar/use-cv-files";
+import type { CvImportState } from "@/app/perfil/importar/use-cv-import";
 import { ApiOffline } from "@/components/api-offline";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -22,7 +23,7 @@ export function SendStep({
   return (
     <div className="space-y-4">
       {!running && missing && !connected && (
-        <ClaudeConnection status={state.claude.status} onRetry={state.claude.check} />
+        <ClaudeConnection claude={state.claude} />
       )}
       {stop?.kind === "offline" && <ApiOffline />}
       {stop?.kind === "error" && (

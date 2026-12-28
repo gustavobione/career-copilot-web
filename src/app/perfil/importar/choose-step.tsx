@@ -1,47 +1,35 @@
 import { useId } from "react";
 import Link from "next/link";
 import { ClaudeConnection } from "@/app/perfil/importar/claude-connection";
-import type { CvImportState } from "@/app/perfil/importar/use-cv-import";
+import type { CvImportState, Source } from "@/app/perfil/importar/use-cv-import";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { DraftSource } from "@/lib/api/browser";
-
-const SOURCES: { value: DraftSource; label: string }[] = [
-  { value: "EMPTY", label: "Começar do zero" },
-  { value: "PROFILE", label: "Juntar ao perfil atual" },
-];
 
 export function ChooseStep({
   state,
   hasProfile,
-  hasDraft,
 }: {
   state: CvImportState;
   hasProfile: boolean;
-  hasDraft: boolean;
 }) {
+  const { hasDraft } = state;
+  const sources: { value: Source; label: string }[] = [];
+  if (hasDraft) sources.push({ value: "DRAFT", label: "Juntar à revisão em andamento" });
+  if (hasDraft || hasProfile) sources.push({ value: "EMPTY", label: "Começar do zero" });
+  if (hasProfile) sources.push({ value: "PROFILE", label: "Juntar ao perfil atual" });
   const id = useId();
   const { chosen, files } = state;
   const names = chosen.length > 0 ? chosen : files;
 
   return (
     <div className="space-y-4">
-      <ClaudeConnection status={state.claude.status} onRetry={state.claude.check} />
+      <ClaudeConnection claude={state.claude} />
 
-      {hasDraft && (
-        <Alert role="note">
-          <AlertDescription>
-            Já existe um rascunho em revisão. Enviar novos CVs substitui esse rascunho.{" "}
-            <Link href="/perfil/editar">Continuar a revisão</Link>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {hasProfile && (
+      {sources.length > 0 && (
         <fieldset className="space-y-1.5">
-          <legend className="mb-1.5 font-medium">Já existe um perfil</legend>
-          {SOURCES.map(({ value, label }) => (
+          <legend className="mb-1.5 font-medium">Onde colocar os CVs</legend>
+          {sources.map(({ value, label }) => (
             <label key={value} className="flex items-center gap-2">
               <input
                 type="radio"
@@ -55,6 +43,16 @@ export function ChooseStep({
             </label>
           ))}
         </fieldset>
+      )}
+
+      {hasDraft && (
+        <Alert role="note">
+          <AlertDescription>
+            Já existe um rascunho em revisão.{" "}
+            {state.from !== "DRAFT" && "Enviar novos CVs substitui esse rascunho. "}
+            <Link href="/perfil/editar">Continuar a revisão</Link>
+          </AlertDescription>
+        </Alert>
       )}
 
       <div className="space-y-1.5">

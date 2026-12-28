@@ -36,7 +36,8 @@ export function useClaudeStatus() {
     return () => window.removeEventListener("focus", check);
   }, [disconnected, check]);
 
-  return { status, check };
+  // Whether it was asked again: the button then stays while the answer comes.
+  return { status, check, asked: attempt > 0 };
 }
 
 const unexpected: ClaudeStatus = {

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { ChooseStep } from "@/app/perfil/importar/choose-step";
 import { ReviewStep } from "@/app/perfil/importar/review-step";
 import { SendStep } from "@/app/perfil/importar/send-step";
+import { isConnected } from "@/app/perfil/importar/use-claude-status";
 import { useCvImport, type Step } from "@/app/perfil/importar/use-cv-import";
 
 const TITLES: Record<Step, string> = {
@@ -14,22 +15,25 @@ const TITLES: Record<Step, string> = {
 
 /** Imports CVs in PDF: choose, check what leaves the PC, send one by one. */
 export function CvImport({ hasProfile, hasDraft }: { hasProfile: boolean; hasDraft: boolean }) {
-  const state = useCvImport();
+  const state = useCvImport(hasDraft);
   const { step, running } = state;
+  const connected = isConnected(state.claude.status);
+  const { asked } = state.claude;
   const heading = useRef<HTMLHeadingElement>(null);
   const action = useRef<HTMLButtonElement>(null);
-  const previous = useRef({ step, running });
+  const previous = useRef({ step, running, connected });
 
   // Each step is announced by its heading; a button that goes away must not take
   // the keyboard focus with it.
   useEffect(() => {
     const before = previous.current;
-    previous.current = { step, running };
-    if (before.step !== step) heading.current?.focus();
-    else if (before.running !== running && document.activeElement === document.body) {
-      (running ? action : heading).current?.focus();
-    }
-  }, [step, running]);
+    previous.current = { step, running, connected };
+    if (before.step !== step) return heading.current?.focus();
+    if (document.activeElement !== document.body) return;
+    if (before.running !== running) (running ? action : heading).current?.focus();
+    // "Tentar de novo" goes away once the Claude answers.
+    else if (!before.connected && connected && asked) heading.current?.focus();
+  }, [step, running, connected, asked]);
 
   return (
     <div className="space-y-4">
@@ -41,7 +45,7 @@ export function CvImport({ hasProfile, hasDraft }: { hasProfile: boolean; hasDra
         {state.announcement}
       </p>
       {step === "choose" && (
-        <ChooseStep state={state} hasProfile={hasProfile} hasDraft={hasDraft} />
+        <ChooseStep state={state} hasProfile={hasProfile} />
       )}
       {step === "review" && <ReviewStep state={state} />}
       {step === "send" && <SendStep state={state} cancelRef={action} />}

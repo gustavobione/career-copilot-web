@@ -1,8 +1,9 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { ClaudeConnection } from "@/app/perfil/importar/claude-connection";
 import { HiddenList } from "@/app/perfil/importar/hidden-list";
 import { isConnected } from "@/app/perfil/importar/use-claude-status";
-import { textError, type CvFile, type CvImportState } from "@/app/perfil/importar/use-cv-import";
+import { textError, tooBig, type CvFile } from "@/app/perfil/importar/use-cv-files";
+import type { CvImportState } from "@/app/perfil/importar/use-cv-import";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +18,7 @@ export function ReviewStep({ state }: { state: CvImportState }) {
 
   return (
     <div className="space-y-4">
-      <ClaudeConnection status={state.claude.status} onRetry={state.claude.check} />
+      <ClaudeConnection claude={state.claude} />
 
       <form
         onSubmit={(event) => {
@@ -68,9 +69,15 @@ export function ReviewStep({ state }: { state: CvImportState }) {
         </Alert>
       )}
 
-      <p id={`${id}-privacy`} className="text-muted-foreground">
-        Seu nome, contatos e links não são enviados.
-      </p>
+      <div id={`${id}-privacy`} className="space-y-1 text-muted-foreground">
+        <p>Seu nome, contatos e links não são enviados.</p>
+        {state.from !== "EMPTY" && (
+          <p>
+            Para ligar os CVs em inglês, os textos em português que já estão no perfil também vão,
+            sem esses dados.
+          </p>
+        )}
+      </div>
       {blocked && <p id={`${id}-blocked`}>{blocked}</p>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={state.back} disabled={state.running}>
@@ -107,12 +114,24 @@ function ReviewFile({ file, state }: { file: CvFile; state: CvImportState }) {
   const id = useId();
   const { cv } = file;
   const error = cv ? textError(cv.text) : "";
+  const heading = useRef<HTMLHeadingElement>(null);
+  const retriable =
+    (file.read === "error" && !tooBig(file.file)) || (file.read === "reading" && file.retried);
+
+  // "Tentar de novo" goes away once the PDF is read.
+  useEffect(() => {
+    if (file.retried && file.read === "ok" && document.activeElement === document.body) {
+      heading.current?.focus();
+    }
+  }, [file.retried, file.read]);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          <h3 className="wrap-anywhere">{file.name}</h3>
+          <h3 id={`${id}-name`} ref={heading} tabIndex={-1} className="wrap-anywhere outline-none">
+            {file.name}
+          </h3>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -121,6 +140,19 @@ function ReviewFile({ file, state }: { file: CvFile; state: CvImportState }) {
           <Alert variant="destructive">
             <AlertDescription className="wrap-anywhere">{file.readError}</AlertDescription>
           </Alert>
+        )}
+        {retriable && (
+          <Button
+            variant="outline"
+            onClick={() => state.retryRead(file.id)}
+            // One PDF is read at a time.
+            disabled={state.reading}
+            focusableWhenDisabled
+            aria-describedby={`${id}-name`}
+            className="aria-disabled:opacity-50"
+          >
+            Tentar de novo
+          </Button>
         )}
         {cv && (
           <>
