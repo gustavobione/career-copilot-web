@@ -452,6 +452,7 @@ export interface components {
                     sourceDocUrl: string;
                 }[];
             };
+            hiddenTerms: string[];
             notes: {
                 id: string;
                 itemId: string;
@@ -584,6 +585,7 @@ export interface components {
                         sourceDocUrl: string;
                     }[];
                 };
+                hiddenTerms: string[];
                 notes: {
                     id: string;
                     itemId: string;
