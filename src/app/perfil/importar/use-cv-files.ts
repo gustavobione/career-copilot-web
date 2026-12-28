@@ -1,7 +1,7 @@
 // The chosen PDFs: reading them on the PC and what the owner changes before sending.
 import { useEffect, useRef, useState } from "react";
 import { reason, UNEXPECTED } from "@/app/perfil/importar/failure";
-import { cleanTerm, hideTerm, termKey } from "@/app/perfil/importar/hide-term";
+import { cleanTerm, hideTerm, showTerms, termKey } from "@/app/perfil/importar/hide-term";
 import { readCvPdf, type CvText } from "@/lib/api/browser";
 
 // The same limits as the API. Above 5 MB it answers while the body is still going up,
@@ -40,6 +40,8 @@ export function useCvFiles() {
   const [termMessage, setTermMessage] = useState("");
   /** Everything hidden so far: a PDF read later must hide it too. */
   const terms = useRef<string[]>([]);
+  /** The keys of the terms taken back: a read asked before that still hides them. */
+  const takenBack = useRef(new Set<string>());
   const nextId = useRef(0);
 
   const patch = (id: number, changes: Partial<CvFile>) =>
@@ -59,7 +61,7 @@ export function useCvFiles() {
       (result) =>
         finish(
           result.ok
-            ? { read: "ok", cv: terms.current.reduce(hideIn, result.data) }
+            ? { read: "ok", cv: terms.current.reduce(hideIn, showTerms(result.data, takenBack.current)) }
             : { read: "error", readError: reason(result) },
         ),
       () => finish({ read: "error", readError: UNEXPECTED }),
@@ -105,6 +107,7 @@ export function useCvFiles() {
     if (!value) return "";
     const found = files.some((file) => file.cv && hideTerm([file.cv], value).found);
     terms.current.push(value);
+    takenBack.current.delete(termKey(value));
     setFiles((current) =>
       current.map((file) => (file.cv ? { ...file, cv: hideIn(file.cv, value) } : file)),
     );
@@ -117,10 +120,18 @@ export function useCvFiles() {
     return message;
   }
 
-  /** A term taken back: a PDF read from now on shows it. */
+  /** A term taken back shows again, in the files not sent yet and in those read from now on. */
   function forgetTerm(value: string) {
     const key = termKey(value);
     terms.current = terms.current.filter((term) => termKey(term) !== key);
+    takenBack.current.add(key);
+    setFiles((current) =>
+      current.map((file) =>
+        file.cv && file.status !== "done"
+          ? { ...file, cv: showTerms(file.cv, new Set([key])) }
+          : file,
+      ),
+    );
   }
 
   return {

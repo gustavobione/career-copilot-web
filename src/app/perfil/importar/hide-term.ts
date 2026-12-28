@@ -41,6 +41,43 @@ export function hideTerm<T extends Content>(
   return { files: hiddenFiles, found };
 }
 
+/**
+ * Takes terms back: the `OUTRO` entries whose value is one of them (by `termKey`) leave
+ * the list, and the text shows what they held again. The list sent to the API would
+ * otherwise store them once more. Data of another entry inside such a value stays hidden.
+ */
+export function showTerms<T extends Content>(file: T, keys: Set<string>): T {
+  const values = new Map(file.hidden.map((item) => [item.placeholder, item.value]));
+  const whole = (value: string) =>
+    value.replace(PLACEHOLDER, (found) => values.get(found) ?? found);
+  const taken = file.hidden.filter(
+    (item) => item.kind === "OUTRO" && keys.has(termKey(whole(item.value))),
+  );
+  if (taken.length === 0) return file;
+
+  const hidden = file.hidden.filter((item) => !taken.includes(item));
+  // One search for all, longest first, so that nothing is looked for inside a placeholder.
+  const others = [...hidden].sort((a, b) => b.value.length - a.value.length);
+  const placeholders = new Map(others.map((item) => [item.value, item.placeholder]));
+  const inside =
+    others.length > 0 &&
+    new RegExp(
+      `(?<![\\p{L}\\p{N}\\p{M}])(?:${others.map((item) => escape(item.value)).join("|")})(?![\\p{L}\\p{N}\\p{M}])`,
+      "gu",
+    );
+  const shown = new Map(
+    taken.map((item) => {
+      const value = whole(item.value);
+      return [
+        item.placeholder,
+        inside ? value.replace(inside, (found) => placeholders.get(found)!) : value,
+      ];
+    }),
+  );
+  const text = file.text.replace(PLACEHOLDER, (found) => shown.get(found) ?? found);
+  return { ...file, text, hidden };
+}
+
 function hideInFile<T extends Content>(file: T, term: string, pattern: RegExp): T {
   const taken = [...file.text.matchAll(PLACEHOLDER)].map(
     (match) => [match.index, match.index + match[0].length] as const,

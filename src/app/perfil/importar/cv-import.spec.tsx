@@ -578,10 +578,11 @@ describe("3. organizar", () => {
     expect(button("Tentar os que faltam")).toHaveAttribute("aria-disabled", "true");
 
     status.mockResolvedValue(connected);
-    act(() => void window.dispatchEvent(new Event("focus")));
-    await waitFor(() =>
-      expect(button("Tentar os que faltam")).not.toHaveAttribute("aria-disabled", "true"),
-    );
+    // Sent again while waiting: the listener is added after the message shows.
+    await waitFor(() => {
+      act(() => void window.dispatchEvent(new Event("focus")));
+      expect(button("Tentar os que faltam")).not.toHaveAttribute("aria-disabled", "true");
+    });
   });
 
   it("outro erro marca o arquivo e segue para o próximo", async () => {
@@ -966,5 +967,111 @@ describe("termos sempre ocultos", () => {
     await listed(1);
     await act(async () => answer(termList("Nimbus", "Boreal")));
     expect(summary(1)).toBeInTheDocument();
+  });
+});
+
+describe("o termo retirado sai também dos CVs já lidos", () => {
+  const listed = (count: number) => screen.findByText(`Termos sempre ocultos (${count})`);
+  const termField = () => screen.getByRole("textbox", { name: "Ocultar também" });
+  const hiddenOf = (call: number) => send.mock.calls[call][0].hidden.map((item) => item.value);
+
+  /** As `/cv-import/pdf` answers when `terms` are stored: hidden already. */
+  function readWith(text: string, ...hidden: CvText["hidden"]) {
+    read.mockImplementation(async (file) => ({
+      ok: true,
+      data: { ...cvText(file.name), text, hidden: [...cvText(file.name).hidden, ...hidden] },
+    }));
+  }
+
+  async function takeBack(user: ReturnType<typeof userEvent.setup>, term: string) {
+    await user.click(button("Voltar"));
+    await user.click(await listed(1));
+    await user.click(button(`Deixar de ocultar ${term}`));
+    await screen.findByText(`"${term}" deixou de ser ocultado.`);
+    await user.click(button("Continuar"));
+  }
+
+  const notListed = (term: string) =>
+    expect(screen.queryByText(term, { selector: "li *, li" })).not.toBeInTheDocument();
+
+  it("o termo digitado nesta visita volta ao texto e não vai na lista", async () => {
+    stored.mockResolvedValue(termList("Nimbus"));
+    const { user } = await review(["qa.pdf"]);
+    await user.type(termField(), "nimbus{Enter}");
+    expect(textOf("qa.pdf").value).toContain("na [OUTRO_1]");
+    await user.type(textOf("qa.pdf"), " editado");
+
+    await takeBack(user, "Nimbus");
+
+    expect(textOf("qa.pdf").value).toMatch(/na Nimbus editado$/);
+    notListed("Nimbus");
+    notListed("nimbus");
+    await user.click(sendButton());
+    await waitFor(() => expect(send).toHaveBeenCalledOnce());
+    expect(send.mock.calls[0][0].text).toContain("na Nimbus editado");
+    expect(hiddenOf(0)).toEqual(["Ana Exemplo", "ana@example.com"]);
+  });
+
+  it("o termo que veio oculto da leitura também, mesmo com o idioma trocado", async () => {
+    stored.mockResolvedValue(termList("Projeto Boreal"));
+    readWith("[NOME_1]\nFiz o [OUTRO_1].\nOutra vez o [OUTRO_2]", 
+      { placeholder: "[OUTRO_1]", value: "Projeto Boreal", kind: "OUTRO" },
+      { placeholder: "[OUTRO_2]", value: "PROJETO\nBOREAL", kind: "OUTRO" },
+      { placeholder: "[OUTRO_3]", value: "Zeta", kind: "OUTRO" },
+    );
+    const { user } = await review(["qa.pdf"]);
+    await user.selectOptions(screen.getByRole("combobox"), "en");
+
+    await takeBack(user, "Projeto Boreal");
+
+    expect(textOf("qa.pdf").value).toBe("[NOME_1]\nFiz o Projeto Boreal.\nOutra vez o PROJETO\nBOREAL");
+    await user.click(sendButton());
+    await waitFor(() => expect(send).toHaveBeenCalledOnce());
+    expect(hiddenOf(0)).toEqual(["Ana Exemplo", "ana@example.com", "Zeta"]);
+  });
+
+  it("o que há de outro dado dentro do termo continua oculto, o maior primeiro", async () => {
+    const term = "Site Ana Exemplo ana@example.com";
+    stored.mockResolvedValue(termList(term));
+    readWith("Fiz o [OUTRO_1] e o [OUTRO_2]",
+      { placeholder: "[NOME_2]", value: "Ana", kind: "NOME" },
+      { placeholder: "[OUTRO_1]", value: term, kind: "OUTRO" },
+      // As the list may hold it: with the placeholders of what is inside.
+      { placeholder: "[OUTRO_2]", value: "Site [NOME_1] [EMAIL_1]", kind: "OUTRO" },
+    );
+    const { user } = await review(["qa.pdf"]);
+
+    await takeBack(user, term);
+
+    const shown = "Site [NOME_1] [EMAIL_1]";
+    expect(textOf("qa.pdf").value).toBe(`Fiz o ${shown} e o ${shown}`);
+    await user.click(sendButton());
+    await waitFor(() => expect(send).toHaveBeenCalledOnce());
+    expect(hiddenOf(0)).toEqual(["Ana Exemplo", "ana@example.com", "Ana"]);
+  });
+
+  it("um PDF cuja leitura começou antes da retirada também o mostra", async () => {
+    stored.mockResolvedValue(termList("Boreal"));
+    let answer!: (result: ApiResult<CvText>) => void;
+    read.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { user } = setup();
+    await user.upload(screen.getByLabelText("CVs em PDF"), pdf("qa.pdf"));
+    await user.click(button(/^Ler/));
+    await user.click(button("Voltar"));
+    await user.click(await listed(1));
+    await user.click(button("Deixar de ocultar Boreal"));
+    await screen.findByText('"Boreal" deixou de ser ocultado.');
+    await act(async () =>
+      answer({
+        ok: true,
+        data: {
+          ...cvText("qa.pdf"),
+          text: "Fiz o [OUTRO_1]",
+          hidden: [{ placeholder: "[OUTRO_1]", value: "Boreal", kind: "OUTRO" }],
+        },
+      }),
+    );
+    await user.click(button("Continuar"));
+    expect(textOf("qa.pdf").value).toBe("Fiz o Boreal");
   });
 });
