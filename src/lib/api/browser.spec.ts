@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   discardDraft,
+  getDraft,
   getHiddenTerms,
   getLlmStatus,
   importCv,
@@ -50,6 +51,7 @@ describe("chamadas do navegador à API", () => {
     ["getLlmStatus", () => getLlmStatus(), "GET", "/llm/status"],
     ["getHiddenTerms", () => getHiddenTerms(), "GET", "/hidden-terms"],
     ["importCv", () => importCv(body), "POST", "/cv-import/cvs"],
+    ["getDraft", () => getDraft(), "GET", "/profile-draft"],
     ["startDraft", () => startDraft("EMPTY"), "POST", "/profile-draft"],
     ["saveDraft", () => saveDraft({} as ProfileDraft), "PUT", "/profile-draft"],
     ["publishDraft", () => publishDraft(), "POST", "/profile-draft/publish"],
