@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getProfile, importProfile, listVariants, type Profile } from "@/lib/api/client";
+import {
+  getProfile,
+  getProfileDraft,
+  importProfile,
+  listVariants,
+  type Profile,
+} from "@/lib/api/client";
 
 const profile: Profile = {
   identity: { name: "Ana Exemplo", location: "Cidade Fictícia", email: "ana@example.com", links: [] },
@@ -137,5 +143,16 @@ describe("cliente da API", () => {
       status: 502,
       error: { code: "INTERNAL", message: "Resposta inesperada da API." },
     });
+  });
+});
+
+describe("rascunho do perfil", () => {
+  it("getProfileDraft chama GET /profile-draft", async () => {
+    respond(200, { draft: {}, issues: [] });
+    await expect(getProfileDraft()).resolves.toEqual({
+      ok: true,
+      data: { draft: {}, issues: [] },
+    });
+    expect(new URL(sentRequest().url).pathname).toBe("/profile-draft");
   });
 });
