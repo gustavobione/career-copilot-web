@@ -108,7 +108,8 @@ export function useCvFiles() {
     setFiles((current) =>
       current.map((file) => (file.cv ? { ...file, cv: hideIn(file.cv, value) } : file)),
     );
-    if (found) setTerm("");
+    // The term is in the list now, found or not, and the message names it.
+    setTerm("");
     const message = found
       ? `"${value}" foi ocultado.`
       : `Não achei "${value}" em nenhum CV. Se estiver no seu perfil, também não será enviado.`;

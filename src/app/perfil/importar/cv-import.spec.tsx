@@ -373,7 +373,7 @@ describe("2. conferir", () => {
       'Não achei "Zeta" em nenhum CV. Se estiver no seu perfil, também não será enviado.';
     expect(screen.getAllByText(message)).toHaveLength(2);
     expect(screen.getByRole("status")).toHaveTextContent(message);
-    expect(screen.getByRole("textbox", { name: "Ocultar também" })).toHaveValue("Zeta");
+    expect(screen.getByRole("textbox", { name: "Ocultar também" })).toHaveValue("");
   });
 
   it("envia o texto editado e o idioma trocado, sem mudar hidden", async () => {
