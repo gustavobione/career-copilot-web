@@ -1,0 +1,138 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { importProfileAction, type ImportState } from "@/app/perfil/actions";
+import { ProfileImportForm } from "@/components/profile-import-form";
+
+vi.mock("@/app/perfil/actions", () => ({ importProfileAction: vi.fn() }));
+
+const action = vi.mocked(importProfileAction);
+
+const invalid: ImportState = {
+  status: "error",
+  message: "Perfil inválido.",
+  issues: [
+    { path: "identity.name", message: "Obrigatório." },
+    { path: "identity.email", message: "E-mail inválido." },
+  ],
+};
+
+function textarea() {
+  return screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Conteúdo YAML" });
+}
+
+function button() {
+  return screen.getByRole("button", { name: /^Import/ });
+}
+
+function fileInput() {
+  return screen.getByLabelText<HTMLInputElement>("Arquivo YAML");
+}
+
+async function submit(yaml = "identity: {}") {
+  const user = userEvent.setup();
+  await user.type(textarea(), yaml.replace(/[{[]/g, "$&$&"));
+  await user.click(button());
+  return user;
+}
+
+afterEach(() => {
+  cleanup();
+  action.mockReset();
+});
+
+describe("ProfileImportForm", () => {
+  it("envia só o campo yaml", async () => {
+    action.mockResolvedValue({ status: "ok" });
+    render(<ProfileImportForm />);
+    await submit();
+    const formData = action.mock.calls[0][1];
+    expect([...formData.entries()]).toEqual([["yaml", "identity: {}"]]);
+  });
+
+  it('mostra cada issue como "path — mensagem" e mantém o texto', async () => {
+    action.mockResolvedValue(invalid);
+    render(<ProfileImportForm />);
+    await submit();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Perfil inválido.");
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "identity.name — Obrigatório.",
+      "identity.email — E-mail inválido.",
+    ]);
+    expect(textarea()).toHaveValue("identity: {}");
+    expect(button()).toBeEnabled();
+  });
+
+  it("depois do sucesso, limpa o texto e avisa", async () => {
+    action.mockResolvedValue({ status: "ok" });
+    render(<ProfileImportForm />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    await submit();
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Perfil importado."));
+    expect(textarea()).toHaveValue("");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("API fora do ar → diz como ligá-la e mantém o texto", async () => {
+    action.mockResolvedValue({ status: "offline" });
+    render(<ProfileImportForm />);
+    await submit();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A API não está rodando.");
+    expect(textarea()).toHaveValue("identity: {}");
+  });
+
+  it("mostra aviso de substituição só quando há o que substituir", () => {
+    const { rerender } = render(<ProfileImportForm />);
+    expect(screen.queryByText("Importar substitui o perfil atual.")).not.toBeInTheDocument();
+
+    rerender(<ProfileImportForm replaces />);
+    expect(screen.getByText("Importar substitui o perfil atual.")).toBeInTheDocument();
+    expect(button()).toHaveAccessibleDescription("Importar substitui o perfil atual.");
+  });
+
+  it("não envia texto vazio", async () => {
+    render(<ProfileImportForm />);
+    expect(button()).toBeDisabled();
+    await userEvent.type(textarea(), "  {Enter} ");
+    expect(button()).toBeDisabled();
+  });
+
+  it("botão fica desabilitado enquanto envia", async () => {
+    let finish!: (state: ImportState) => void;
+    action.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<ProfileImportForm />);
+    const user = await submit();
+
+    expect(button()).toHaveTextContent("Importando…");
+    expect(button()).toHaveAttribute("aria-disabled", "true");
+    expect(textarea()).toHaveAttribute("readonly");
+    expect(fileInput()).toBeDisabled();
+    await user.click(button());
+    expect(action).toHaveBeenCalledOnce();
+
+    finish(invalid);
+    await screen.findByRole("alert");
+    expect(button()).toHaveTextContent("Importar");
+    expect(button()).toBeEnabled();
+    expect(button()).not.toHaveAttribute("aria-disabled", "true");
+    expect(button()).toHaveFocus();
+  });
+
+  it("escolher um arquivo preenche o texto, inclusive o mesmo arquivo de novo", async () => {
+    const user = userEvent.setup();
+    const file = new File(["identity:\n  name: Ana Exemplo\n"], "profile.yaml");
+    render(<ProfileImportForm />);
+    expect(fileInput()).toHaveAttribute("accept", ".yaml,.yml");
+
+    await user.upload(fileInput(), file);
+    await waitFor(() => expect(textarea()).toHaveValue("identity:\n  name: Ana Exemplo\n"));
+
+    await user.clear(textarea());
+    await user.upload(fileInput(), file);
+    await waitFor(() => expect(textarea()).toHaveValue("identity:\n  name: Ana Exemplo\n"));
+  });
+});
