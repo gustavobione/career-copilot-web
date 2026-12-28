@@ -24,14 +24,20 @@ function isActive(href: string, pathname: string | null) {
 function NavMenu({ items, pathname }: { items: Screen[]; pathname: string | null }) {
   return (
     <SidebarMenu>
-      {items.map((item) => (
-        <SidebarMenuItem key={item.href}>
-          <SidebarMenuButton render={<Link href={item.href} />} isActive={isActive(item.href, pathname)}>
-            <item.icon aria-hidden />
-            <span>{item.label}</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
+      {items.map((item) => {
+        const active = isActive(item.href, pathname);
+        return (
+          <SidebarMenuItem key={item.href}>
+            <SidebarMenuButton
+              render={<Link href={item.href} aria-current={active ? "page" : undefined} />}
+              isActive={active}
+            >
+              <item.icon aria-hidden />
+              <span>{item.label}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        );
+      })}
     </SidebarMenu>
   );
 }
