@@ -18,7 +18,8 @@ import { navGroups, type Screen } from "@/lib/nav";
 
 function isActive(href: string, pathname: string | null) {
   if (!pathname) return false;
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  // "/" has no subpages: every path would be under it.
+  return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 }
 
 function NavMenu({ items, pathname }: { items: Screen[]; pathname: string | null }) {

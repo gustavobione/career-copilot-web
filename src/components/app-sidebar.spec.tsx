@@ -61,4 +61,9 @@ describe("AppSidebar", () => {
     expect(currentLinks()).toEqual([link(label)]);
     expect(link(label)).toHaveAttribute("aria-current", "page");
   });
+
+  it.each(["/perfil-antigo", "/cvs2"])("em %s não marca nenhuma tela", (pathname) => {
+    renderSidebar(pathname);
+    expect(currentLinks()).toEqual([]);
+  });
 });
