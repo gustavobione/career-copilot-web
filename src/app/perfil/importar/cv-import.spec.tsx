@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CvImport } from "@/app/perfil/importar/cv-import";
 import {
   getLlmStatus,
+  getHiddenTerms,
   importCv,
   readCvPdf,
+  removeHiddenTerm,
   startDraft,
   type ApiResult,
   type ApiError,
@@ -15,6 +17,8 @@ import {
 
 vi.mock("@/lib/api/browser", () => ({
   getLlmStatus: vi.fn(),
+  getHiddenTerms: vi.fn(),
+  removeHiddenTerm: vi.fn(),
   readCvPdf: vi.fn(),
   importCv: vi.fn(),
   startDraft: vi.fn(),
@@ -26,6 +30,8 @@ const status = vi.mocked(getLlmStatus);
 const read = vi.mocked(readCvPdf);
 const send = vi.mocked(importCv);
 const start = vi.mocked(startDraft);
+const stored = vi.mocked(getHiddenTerms);
+const takeBack = vi.mocked(removeHiddenTerm);
 
 const connected = { ok: true, data: { connected: true, message: "Claude conectado." } } as const;
 const disconnected = {
@@ -49,6 +55,10 @@ function cvText(name: string): CvText {
     ],
     identity: { name: "Ana Exemplo", location: "", email: "ana@example.com", phone: "", links: [] },
   };
+}
+
+function termList(...values: string[]) {
+  return { ok: true, data: { terms: values.map((value, index) => ({ id: index + 1, value })) } } as const;
 }
 
 function pdf(name: string, content: BlobPart = "%PDF") {
@@ -102,6 +112,8 @@ beforeEach(() => {
   read.mockImplementation(async (file) => ({ ok: true, data: cvText(file.name) }));
   start.mockResolvedValue(done);
   send.mockResolvedValue(done);
+  stored.mockResolvedValue(termList());
+  takeBack.mockResolvedValue({ ok: true, data: undefined });
 });
 
 afterEach(() => {
@@ -842,5 +854,117 @@ describe("tentar ler de novo durante o envio", () => {
     expect(button("Tentar de novo")).toHaveAttribute("aria-disabled", "true");
     await user.click(button("Tentar de novo"));
     expect(read).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("termos sempre ocultos", () => {
+  const summary = (count: number) => screen.getByText(`Termos sempre ocultos (${count})`);
+  const remove = (term: string) => button(`Deixar de ocultar ${term}`);
+  const listed = (count: number) => screen.findByText(`Termos sempre ocultos (${count})`);
+  const LOAD_FAILED = "Não consegui carregar os termos ocultos.";
+
+  it("sem nenhum, não mostra nada", async () => {
+    setup();
+    await waitFor(() => expect(stored).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal)));
+    await screen.findByText("Claude conectado.");
+    expect(screen.queryByText(/Termos sempre ocultos/)).not.toBeInTheDocument();
+  });
+
+  it("mostra a lista fechada, com o que ela significa", async () => {
+    stored.mockResolvedValue(termList("Nimbus", "Projeto Boreal"));
+    setup();
+    await listed(2);
+    expect(summary(2).closest("details")).not.toHaveAttribute("open");
+    expect(summary(2).closest("details")).toHaveTextContent(
+      "Estes termos ficam só no seu PC e não vão ao Claude em nenhuma importação.",
+    );
+    expect(remove("Projeto Boreal")).toHaveTextContent("Deixar de ocultar");
+  });
+
+  it("ao remover, o foco vai ao próximo botão, ao título da lista e ao da etapa", async () => {
+    stored.mockResolvedValue(termList("um", "dois", "três"));
+    const { user } = setup();
+    await user.click(await listed(3));
+
+    await user.click(remove("um"));
+    await waitFor(() => expect(remove("dois")).toHaveFocus());
+    expect(takeBack).toHaveBeenCalledExactlyOnceWith(1);
+    expect(screen.getByRole("status")).toHaveTextContent('"um" deixou de ser ocultado.');
+
+    // The last one of the list: there is no next button.
+    await user.click(remove("três"));
+    await waitFor(() => expect(summary(1)).toHaveFocus());
+
+    await user.click(remove("dois"));
+    await waitFor(() => expect(heading("Escolher os CVs")).toHaveFocus());
+    expect(screen.queryByText(/Termos sempre ocultos/)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent('"dois" deixou de ser ocultado.');
+  });
+
+  it("se não der para remover, o termo fica e o motivo aparece", async () => {
+    stored.mockResolvedValue(termList("Nimbus"));
+    takeBack.mockResolvedValue({ ok: false, kind: "offline" });
+    const { user } = setup();
+    await user.click(await listed(1));
+    await user.click(remove("Nimbus"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'Não consegui deixar de ocultar "Nimbus". A API não está rodando.',
+    );
+    expect(remove("Nimbus")).toHaveFocus();
+    expect(screen.getByRole("status")).not.toHaveTextContent("deixou de ser ocultado");
+  });
+
+  it("um termo retirado aparece no PDF lido depois; os outros seguem ocultos", async () => {
+    stored.mockResolvedValue(termList("Nímbus", "Texto"));
+    const { user } = await review(["a.pdf"]);
+    await user.type(screen.getByRole("textbox", { name: "Ocultar também" }), "nimbus{Enter}");
+    await user.type(screen.getByRole("textbox", { name: "Ocultar também" }), "Texto{Enter}");
+    await user.click(button("Voltar"));
+    await user.click(await listed(2));
+    await user.click(remove("Nímbus"));
+    await screen.findByText('"Nímbus" deixou de ser ocultado.');
+
+    await user.upload(screen.getByLabelText("CVs em PDF"), pdf("b.pdf"));
+    await user.click(button(/^Ler/));
+    await waitFor(() => expect(textOf("b.pdf").value).toContain("na Nimbus"));
+    expect(textOf("b.pdf").value).not.toContain("Texto de");
+  });
+
+  it.each([
+    ["offline", { ok: false, kind: "offline" } as const],
+    ["erro", failure("INTERNAL", "Erro interno.")],
+  ])("se a lista não carregar (%s), a importação segue e dá para tentar de novo", async (_, result) => {
+    stored.mockResolvedValueOnce(result);
+    const { user } = setup();
+    expect(await screen.findByText(LOAD_FAILED)).toBeInTheDocument();
+    await user.upload(screen.getByLabelText("CVs em PDF"), pdf("qa.pdf"));
+    expect(button(/^Ler/)).toBeEnabled();
+
+    stored.mockResolvedValue(termList("Nimbus"));
+    await user.click(button("Tentar de novo"));
+    await waitFor(() => expect(summary(1)).toHaveFocus());
+    expect(screen.queryByText(LOAD_FAILED)).not.toBeInTheDocument();
+  });
+
+  it("lê a lista de novo ao voltar ao passo 1", async () => {
+    const { user } = await review(["qa.pdf"]);
+    expect(stored).toHaveBeenCalledOnce();
+    stored.mockResolvedValue(termList("Nimbus"));
+    await user.click(button("Voltar"));
+    await listed(1);
+    expect(stored).toHaveBeenCalledTimes(2);
+  });
+
+  it("uma leitura atrasada não traz de volta o termo retirado", async () => {
+    stored.mockResolvedValue(termList("Nimbus", "Boreal"));
+    const { user } = await review(["qa.pdf"]);
+    let answer!: (result: ReturnType<typeof termList>) => void;
+    stored.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await user.click(button("Voltar"));
+    await user.click(await listed(2));
+    await user.click(remove("Nimbus"));
+    await listed(1);
+    await act(async () => answer(termList("Nimbus", "Boreal")));
+    expect(summary(1)).toBeInTheDocument();
   });
 });

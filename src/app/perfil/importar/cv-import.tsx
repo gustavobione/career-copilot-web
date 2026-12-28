@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { ChooseStep } from "@/app/perfil/importar/choose-step";
 import { ReviewStep } from "@/app/perfil/importar/review-step";
 import { SendStep } from "@/app/perfil/importar/send-step";
@@ -22,6 +22,7 @@ export function CvImport({ page }: { page: PageDraft }) {
   const { asked } = state.claude;
   const heading = useRef<HTMLHeadingElement>(null);
   const action = useRef<HTMLButtonElement>(null);
+  const focusStep = useCallback(() => heading.current?.focus(), []);
   const previous = useRef({ step, running, connected });
 
   // Each step is announced by its heading; a button that goes away must not take
@@ -46,7 +47,7 @@ export function CvImport({ page }: { page: PageDraft }) {
         {state.announcement}
       </p>
       {step === "choose" && (
-        <ChooseStep state={state} hasProfile={page.hasProfile} />
+        <ChooseStep state={state} hasProfile={page.hasProfile} focusStep={focusStep} />
       )}
       {step === "review" && <ReviewStep state={state} />}
       {step === "send" && <SendStep state={state} cancelRef={action} />}

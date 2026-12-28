@@ -10,6 +10,11 @@ export function cleanTerm(term: string) {
   return term.normalize("NFC").trim().replace(/\s+/g, " ");
 }
 
+/** What tells two terms apart, as in the API: no case, no accents, single spaces. */
+export function termKey(term: string) {
+  return cleanTerm(term.normalize("NFD").replace(/\p{M}/gu, "")).toLowerCase();
+}
+
 /**
  * Swaps a term for `[OUTRO_n]` in every file: whole words, ignoring case. Each
  * spelling found gets its own placeholder, so the API can put back exactly what was

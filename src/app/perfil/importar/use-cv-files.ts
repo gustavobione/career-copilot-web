@@ -1,7 +1,7 @@
 // The chosen PDFs: reading them on the PC and what the owner changes before sending.
 import { useEffect, useRef, useState } from "react";
 import { reason, UNEXPECTED } from "@/app/perfil/importar/failure";
-import { cleanTerm, hideTerm } from "@/app/perfil/importar/hide-term";
+import { cleanTerm, hideTerm, termKey } from "@/app/perfil/importar/hide-term";
 import { readCvPdf, type CvText } from "@/lib/api/browser";
 
 // The same limits as the API. Above 5 MB it answers while the body is still going up,
@@ -117,6 +117,12 @@ export function useCvFiles() {
     return message;
   }
 
+  /** A term taken back: a PDF read from now on shows it. */
+  function forgetTerm(value: string) {
+    const key = termKey(value);
+    terms.current = terms.current.filter((term) => termKey(term) !== key);
+  }
+
   return {
     chosen,
     setChosen,
@@ -133,6 +139,7 @@ export function useCvFiles() {
     termMessage,
     clearTermMessage: () => setTermMessage(""),
     hide,
+    forgetTerm,
   };
 }
 

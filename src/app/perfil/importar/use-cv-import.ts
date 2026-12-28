@@ -4,7 +4,14 @@ import { reason, UNEXPECTED, type Failure } from "@/app/perfil/importar/failure"
 import { isConnected, useClaudeStatus } from "@/app/perfil/importar/use-claude-status";
 import { textError, useCvFiles, type ReadFile } from "@/app/perfil/importar/use-cv-files";
 import { useDraftChoice, type PageDraft } from "@/app/perfil/importar/use-draft-choice";
-import { importCv, startDraft, type ApiError, type DraftSource } from "@/lib/api/browser";
+import { useHiddenTerms } from "@/app/perfil/importar/use-hidden-terms";
+import {
+  importCv,
+  startDraft,
+  type ApiError,
+  type DraftSource,
+  type HiddenTerm,
+} from "@/lib/api/browser";
 
 const MAX_FILE_NAME = 200;
 const GONE =
@@ -22,6 +29,7 @@ export function useCvImport(page: PageDraft) {
   const cvFiles = useCvFiles();
   const { setFiles, patch, ready, reading } = cvFiles;
   const [step, setStep] = useState<Step>("choose");
+  const hidden = useHiddenTerms(step === "choose");
   // Past step 1, adding to the review stays the target even if the page now says there is
   // none: the import fails, and the screen says so, instead of quietly starting over.
   const from = step !== "choose" && draft.picked === "DRAFT" ? "DRAFT" : draft.from;
@@ -57,6 +65,12 @@ export function useCvImport(page: PageDraft) {
   function hide() {
     const message = cvFiles.hide();
     if (message) setAnnouncement(message);
+  }
+
+  async function takeBack(term: HiddenTerm) {
+    if (!(await hidden.remove(term))) return;
+    cvFiles.forgetTerm(term.value);
+    setAnnouncement(`"${term.value}" deixou de ser ocultado.`);
   }
 
   const canSend =
@@ -227,6 +241,8 @@ export function useCvImport(page: PageDraft) {
     gone,
     readChosen,
     hide,
+    hiddenTerms: hidden,
+    takeBack,
     canSend,
     send,
     retry,

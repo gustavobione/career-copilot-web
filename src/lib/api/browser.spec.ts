@@ -2,10 +2,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   discardDraft,
+  getHiddenTerms,
   getLlmStatus,
   importCv,
   publishDraft,
   readCvPdf,
+  removeHiddenTerm,
   saveDraft,
   startDraft,
   type CvImport,
@@ -46,6 +48,7 @@ afterEach(() => {
 describe("chamadas do navegador à API", () => {
   it.each([
     ["getLlmStatus", () => getLlmStatus(), "GET", "/llm/status"],
+    ["getHiddenTerms", () => getHiddenTerms(), "GET", "/hidden-terms"],
     ["importCv", () => importCv(body), "POST", "/cv-import/cvs"],
     ["startDraft", () => startDraft("EMPTY"), "POST", "/profile-draft"],
     ["saveDraft", () => saveDraft({} as ProfileDraft), "PUT", "/profile-draft"],
@@ -61,6 +64,12 @@ describe("chamadas do navegador à API", () => {
     respond(204);
     await expect(discardDraft()).resolves.toMatchObject({ ok: true });
     expect(sent()).toEqual(["DELETE", "/profile-draft"]);
+  });
+
+  it("removeHiddenTerm chama DELETE /hidden-terms/:id e aceita o 204", async () => {
+    respond(204);
+    await expect(removeHiddenTerm(7)).resolves.toMatchObject({ ok: true });
+    expect(sent()).toEqual(["DELETE", "/hidden-terms/7"]);
   });
 
   it("startDraft e importCv enviam JSON", async () => {

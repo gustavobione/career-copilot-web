@@ -12,6 +12,8 @@ export type CvImport = components["schemas"]["CvImport"];
 export type ProfileDraft = components["schemas"]["ProfileDraft"];
 export type ProfileDraftView = components["schemas"]["ProfileDraftView"];
 export type Profile = components["schemas"]["Profile"];
+export type HiddenTerms = components["schemas"]["HiddenTerms"];
+export type HiddenTerm = HiddenTerms["terms"][number];
 export type DraftSource = "EMPTY" | "PROFILE";
 
 const api = createClient<paths>({
@@ -47,6 +49,14 @@ export function importCv(
   signal?: AbortSignal,
 ): Promise<ApiResult<ProfileDraftView>> {
   return result(api.POST("/cv-import/cvs", { signal, body }));
+}
+
+export function getHiddenTerms(signal?: AbortSignal): Promise<ApiResult<HiddenTerms>> {
+  return result(api.GET("/hidden-terms", { signal }));
+}
+
+export function removeHiddenTerm(id: number, signal?: AbortSignal): Promise<ApiResult<unknown>> {
+  return result(api.DELETE("/hidden-terms/{id}", { signal, params: { path: { id } } }));
 }
 
 export function startDraft(

@@ -1,6 +1,7 @@
 import { useId } from "react";
 import Link from "next/link";
 import { ClaudeConnection } from "@/app/perfil/importar/claude-connection";
+import { HiddenTerms } from "@/app/perfil/importar/hidden-terms";
 import type { CvImportState } from "@/app/perfil/importar/use-cv-import";
 import type { Source } from "@/app/perfil/importar/use-draft-choice";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -10,9 +11,11 @@ import { Input } from "@/components/ui/input";
 export function ChooseStep({
   state,
   hasProfile,
+  focusStep,
 }: {
   state: CvImportState;
   hasProfile: boolean;
+  focusStep: () => void;
 }) {
   const { hasDraft, draftUnreadable } = state;
   const sources: { value: Source; label: string }[] = [];
@@ -104,6 +107,8 @@ export function ChooseStep({
             ? `Ler ${chosen.length} PDFs`
             : "Ler o PDF"}
       </Button>
+
+      <HiddenTerms state={state.hiddenTerms} onRemove={state.takeBack} focusStep={focusStep} />
     </div>
   );
 }
