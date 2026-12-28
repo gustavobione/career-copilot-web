@@ -28,14 +28,16 @@ afterEach(() => {
 
 describe("ImportContent", () => {
   it.each([
-    ["sem nada", error(404, "NOT_FOUND"), error(404, "NOT_FOUND"), false, false],
-    ["com perfil e rascunho", ok, ok, true, true],
-    ["só com perfil", ok, error(404, "NOT_FOUND"), true, false],
-    // Something is there, even if it cannot be read.
-    ["com erro", error(500, "INTERNAL"), error(500, "INTERNAL"), true, true],
-  ])("%s", async (_, profile, draft, hasProfile, hasDraft) => {
+    ["sem nada", error(404, "NOT_FOUND"), error(404, "NOT_FOUND"), false, false, false],
+    ["com perfil e rascunho", ok, ok, true, true, false],
+    ["só com perfil", ok, error(404, "NOT_FOUND"), true, false, false],
+    // Something is there to be replaced, but a review cannot go on from it.
+    ["com erro", error(500, "INTERNAL"), error(500, "INTERNAL"), true, false, true],
+  ])("%s", async (_, profile, draft, hasProfile, hasDraft, draftUnreadable) => {
     await renderContent(profile, draft);
-    expect(screen.getByText(JSON.stringify({ hasProfile, hasDraft }))).toBeInTheDocument();
+    expect(
+      screen.getByText(JSON.stringify({ hasProfile, hasDraft, draftUnreadable })),
+    ).toBeInTheDocument();
   });
 
   it("API fora do ar → só o aviso", async () => {

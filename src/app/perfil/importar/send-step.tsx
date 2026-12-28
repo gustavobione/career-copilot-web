@@ -25,6 +25,11 @@ export function SendStep({
       {!running && missing && !connected && (
         <ClaudeConnection claude={state.claude} />
       )}
+      {state.startError && (
+        <Alert variant="destructive">
+          <AlertDescription className="wrap-anywhere">{state.startError}</AlertDescription>
+        </Alert>
+      )}
       {stop?.kind === "offline" && <ApiOffline />}
       {stop?.kind === "error" && (
         <Alert variant="destructive">

@@ -14,8 +14,16 @@ const TITLES: Record<Step, string> = {
 };
 
 /** Imports CVs in PDF: choose, check what leaves the PC, send one by one. */
-export function CvImport({ hasProfile, hasDraft }: { hasProfile: boolean; hasDraft: boolean }) {
-  const state = useCvImport(hasDraft);
+export function CvImport({
+  hasProfile,
+  hasDraft,
+  draftUnreadable = false,
+}: {
+  hasProfile: boolean;
+  hasDraft: boolean;
+  draftUnreadable?: boolean;
+}) {
+  const state = useCvImport({ hasProfile, hasDraft, draftUnreadable });
   const { step, running } = state;
   const connected = isConnected(state.claude.status);
   const { asked } = state.claude;

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CvImport } from "@/app/perfil/importar/cv-import";
 import {
   getLlmStatus,
+  getProfileDraft,
   importCv,
   readCvPdf,
   startDraft,
@@ -15,6 +16,7 @@ import {
 
 vi.mock("@/lib/api/browser", () => ({
   getLlmStatus: vi.fn(),
+  getProfileDraft: vi.fn(),
   readCvPdf: vi.fn(),
   importCv: vi.fn(),
   startDraft: vi.fn(),
@@ -26,6 +28,7 @@ const status = vi.mocked(getLlmStatus);
 const read = vi.mocked(readCvPdf);
 const send = vi.mocked(importCv);
 const start = vi.mocked(startDraft);
+const current = vi.mocked(getProfileDraft);
 
 const connected = { ok: true, data: { connected: true, message: "Claude conectado." } } as const;
 const disconnected = {
@@ -72,7 +75,9 @@ const sentNames = () => send.mock.calls.map(([body]) => body.fileName);
 /** What the screen says about one file. */
 const fileRow = (name: string) => screen.getByRole("heading", { name }).closest("li")!;
 
-function setup(props: { hasProfile?: boolean; hasDraft?: boolean } = {}) {
+function setup(
+  props: { hasProfile?: boolean; hasDraft?: boolean; draftUnreadable?: boolean } = {},
+) {
   const user = userEvent.setup();
   const view = render(<CvImport hasProfile={false} hasDraft={false} {...props} />);
   return { user, ...view };
@@ -94,6 +99,7 @@ beforeEach(() => {
   status.mockResolvedValue(connected);
   read.mockImplementation(async (file) => ({ ok: true, data: cvText(file.name) }));
   start.mockResolvedValue(done);
+  current.mockResolvedValue(done);
   send.mockResolvedValue(done);
 });
 
@@ -676,5 +682,200 @@ describe("3. organizar", () => {
     await user.click(sendButton());
     await screen.findByRole("link", { name: "Revisar o perfil" });
     expect(within(container).queryByText(/ana@example\.com/)).not.toBeInTheDocument();
+  });
+});
+
+const GONE =
+  "A revisão em andamento não existe mais: ela foi salva ou descartada. Escolha de novo onde colocar os CVs.";
+const noDraft = () => failure("NOT_FOUND", "Nenhum rascunho em andamento.", 404);
+const joinOption = () => screen.queryByRole("radio", { name: "Juntar à revisão em andamento" });
+const fileNames = () =>
+  screen.getAllByRole("heading", { level: 3 }).map((title) => title.textContent);
+
+describe("a revisão salva ou descartada em outra tela", () => {
+  it.each([
+    [false, "Começar do zero", "EMPTY"],
+    [true, "Juntar ao perfil atual", "PROFILE"],
+  ])(
+    "no primeiro envio, nada sai e a escolha volta (perfil: %s)",
+    async (hasProfile, option, from) => {
+      current.mockResolvedValue(noDraft());
+      const { user } = await review(["qa.pdf"], { hasDraft: true, hasProfile });
+      await user.type(textOf("qa.pdf"), " mais");
+      await user.click(sendButton());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(GONE);
+      expect(screen.getByRole("status")).toHaveTextContent(GONE);
+      expect(heading("Escolher os CVs")).toHaveFocus();
+      expect(current).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
+      expect(start).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+      expect(refresh).toHaveBeenCalled();
+      // The page still says there is a draft: the newer answer wins.
+      expect(joinOption()).not.toBeInTheDocument();
+      expect(screen.queryByText(/rascunho em revisão/)).not.toBeInTheDocument();
+      if (hasProfile) expect(screen.getByRole("radio", { name: option })).toBeChecked();
+
+      await user.click(button("Continuar"));
+      expect(textOf("qa.pdf").value).toMatch(/ mais$/);
+      await user.click(sendButton());
+      await waitFor(() => expect(sentNames()).toEqual(["qa.pdf"]));
+      expect(start).toHaveBeenCalledExactlyOnceWith(from, expect.any(AbortSignal));
+    },
+  );
+
+  it("ao tentar os que faltam, nada sai e só eles ficam na lista", async () => {
+    send
+      .mockResolvedValueOnce(done)
+      .mockResolvedValueOnce(failure("LLM_LIMIT", "O limite do plano acabou.", 429));
+    const { user } = await review(["a.pdf", "b.pdf"]);
+    await user.type(screen.getByRole("textbox", { name: "Ocultar também" }), "Nimbus{Enter}");
+    await user.click(sendButton());
+    const retry = await screen.findByRole("button", { name: "Tentar os que faltam" });
+
+    current.mockResolvedValue(noDraft());
+    send.mockClear();
+    await user.click(retry);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(GONE);
+    expect(heading("Escolher os CVs")).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledOnce();
+    expect(joinOption()).not.toBeInTheDocument();
+
+    await user.click(button("Continuar"));
+    expect(screen.queryByText(GONE)).not.toBeInTheDocument();
+    expect(fileNames()).toEqual(["b.pdf"]);
+    expect(textOf("b.pdf").value).toContain("[OUTRO_1]");
+    await user.click(sendButton());
+    await waitFor(() => expect(sentNames()).toEqual(["b.pdf"]));
+    expect(start).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 de 1 prontos."));
+  });
+
+  it("a página relida durante a conferência não troca a escolha sem avisar", async () => {
+    current.mockResolvedValue(noDraft());
+    const { user, rerender } = await review(["qa.pdf"], { hasDraft: true });
+    rerender(<CvImport hasProfile hasDraft={false} />);
+    await user.click(sendButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(GONE);
+    expect(start).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: "Juntar ao perfil atual" })).toBeChecked();
+  });
+
+  it("volta a oferecer quando a página disser que há outra", async () => {
+    current.mockResolvedValue(noDraft());
+    const { user, rerender } = await review(["qa.pdf"], { hasDraft: true });
+    await user.click(sendButton());
+    await screen.findByRole("alert");
+
+    rerender(<CvImport hasProfile hasDraft={false} />);
+    expect(screen.getByRole("radio", { name: "Juntar ao perfil atual" })).toBeChecked();
+    rerender(<CvImport hasProfile hasDraft />);
+    expect(joinOption()).toBeChecked();
+  });
+
+  it("a resposta nova da página vale mais que o rascunho começado aqui", async () => {
+    const { user, rerender } = await review(["qa.pdf"]);
+    await user.click(sendButton());
+    await user.click(await screen.findByRole("button", { name: "Importar outros PDFs" }));
+    rerender(<CvImport hasProfile={false} hasDraft />);
+    expect(joinOption()).toBeChecked();
+    rerender(<CvImport hasProfile hasDraft={false} />);
+    expect(joinOption()).not.toBeInTheDocument();
+  });
+
+  it("existindo ainda, os que faltam seguem", async () => {
+    send.mockResolvedValueOnce(failure("LLM_FAILED", "Falhou.", 502));
+    const { user } = await review();
+    await user.click(sendButton());
+    await user.click(await screen.findByRole("button", { name: "Tentar os que faltam" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 de 1 prontos."));
+    expect(current).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
+    expect(sentNames()).toEqual(["qa.pdf", "qa.pdf"]);
+  });
+
+  it.each([
+    [{ ok: false, kind: "offline" } as const, "A API não está rodando."],
+    [failure("INTERNAL", "O rascunho salvo não tem o formato atual.", 500), "O rascunho salvo não tem o formato atual."],
+  ])("sem conseguir conferir, nada sai e o motivo aparece (%#)", async (result, message) => {
+    current.mockResolvedValue(result);
+    const { user } = await review(["qa.pdf"], { hasDraft: true });
+    await user.click(sendButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(heading("Conferir o texto")).toBeInTheDocument();
+    expect(start).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ ok: false, kind: "offline" } as const, "A API não está rodando."],
+    [failure("INTERNAL", "Erro interno.", 500), "Erro interno."],
+  ])("ao tentar de novo sem conseguir conferir, o motivo aparece (%#)", async (result, message) => {
+    send.mockResolvedValueOnce(failure("LLM_FAILED", "Falhou.", 502));
+    const { user } = await review();
+    await user.click(sendButton());
+    const retry = await screen.findByRole("button", { name: "Tentar os que faltam" });
+    current.mockResolvedValue(result);
+    send.mockClear();
+    await user.click(retry);
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    expect(heading("Organizar")).toBeInTheDocument();
+    expect(fileRow("qa.pdf")).toHaveTextContent("Falhou.");
+
+    current.mockResolvedValue(done);
+    await user.click(button("Tentar os que faltam"));
+    await waitFor(() => expect(sentNames()).toEqual(["qa.pdf"]));
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+  });
+
+  it("cancelar durante a conferência não envia nada", async () => {
+    current.mockImplementation((signal) => hang(signal));
+    send.mockResolvedValueOnce(failure("LLM_FAILED", "Falhou.", 502));
+    const { user } = await review();
+    await user.click(sendButton());
+    await user.click(await screen.findByRole("button", { name: "Tentar os que faltam" }));
+    await user.click(button("Cancelar"));
+    await screen.findByRole("button", { name: "Tentar os que faltam" });
+    expect(send).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("rascunho que não dá para ler", () => {
+  it("não oferece juntar a ele, e avisa que será substituído, sem o link", () => {
+    setup({ draftUnreadable: true, hasProfile: true });
+    expect(joinOption()).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Começar do zero" })).toBeChecked();
+    expect(screen.getByRole("note")).toHaveTextContent(/substitui esse rascunho/);
+    expect(screen.queryByRole("link", { name: "Continuar a revisão" })).not.toBeInTheDocument();
+  });
+
+  it("depois de começar outro, o aviso é o de sempre", async () => {
+    const { user } = await review(["qa.pdf"], { draftUnreadable: true });
+    await user.click(sendButton());
+    await user.click(await screen.findByRole("button", { name: "Importar outros PDFs" }));
+    expect(joinOption()).toBeChecked();
+    expect(screen.getByRole("link", { name: "Continuar a revisão" })).toBeInTheDocument();
+  });
+});
+
+describe("tentar ler de novo durante o envio", () => {
+  it("fica desativado enquanto o rascunho é preparado", async () => {
+    read.mockImplementation(async (file) =>
+      file.name === "ruim.pdf" ? { ok: false, kind: "offline" } : { ok: true, data: cvText(file.name) },
+    );
+    start.mockImplementation((_, signal) => hang(signal));
+    const { user } = setup();
+    await user.upload(screen.getByLabelText("CVs em PDF"), [pdf("ruim.pdf"), pdf("qa.pdf")]);
+    await user.click(button(/^Ler/));
+    await screen.findByRole("textbox", { name: /qa\.pdf/ });
+    await waitFor(() => expect(sendButton()).not.toHaveAttribute("aria-disabled", "true"));
+    await user.click(sendButton());
+    expect(button("Tentar de novo")).toHaveAttribute("aria-disabled", "true");
+    await user.click(button("Tentar de novo"));
+    expect(read).toHaveBeenCalledTimes(2);
   });
 });

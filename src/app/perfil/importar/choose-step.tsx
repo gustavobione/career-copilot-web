@@ -1,7 +1,8 @@
 import { useId } from "react";
 import Link from "next/link";
 import { ClaudeConnection } from "@/app/perfil/importar/claude-connection";
-import type { CvImportState, Source } from "@/app/perfil/importar/use-cv-import";
+import type { CvImportState } from "@/app/perfil/importar/use-cv-import";
+import type { Source } from "@/app/perfil/importar/use-draft-choice";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,10 +14,10 @@ export function ChooseStep({
   state: CvImportState;
   hasProfile: boolean;
 }) {
-  const { hasDraft } = state;
+  const { hasDraft, draftUnreadable } = state;
   const sources: { value: Source; label: string }[] = [];
   if (hasDraft) sources.push({ value: "DRAFT", label: "Juntar à revisão em andamento" });
-  if (hasDraft || hasProfile) sources.push({ value: "EMPTY", label: "Começar do zero" });
+  if (hasDraft || hasProfile || draftUnreadable) sources.push({ value: "EMPTY", label: "Começar do zero" });
   if (hasProfile) sources.push({ value: "PROFILE", label: "Juntar ao perfil atual" });
   const id = useId();
   const { chosen, files } = state;
@@ -25,6 +26,12 @@ export function ChooseStep({
   return (
     <div className="space-y-4">
       <ClaudeConnection claude={state.claude} />
+
+      {state.gone && (
+        <Alert variant="destructive">
+          <AlertDescription>{state.gone}</AlertDescription>
+        </Alert>
+      )}
 
       {sources.length > 0 && (
         <fieldset className="space-y-1.5">
@@ -51,6 +58,15 @@ export function ChooseStep({
             Já existe um rascunho em revisão.{" "}
             {state.from !== "DRAFT" && "Enviar novos CVs substitui esse rascunho. "}
             <Link href="/perfil/editar">Continuar a revisão</Link>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {draftUnreadable && (
+        <Alert role="note">
+          <AlertDescription>
+            Já existe um rascunho em revisão, mas não deu para abri-lo. Enviar novos CVs substitui
+            esse rascunho.
           </AlertDescription>
         </Alert>
       )}

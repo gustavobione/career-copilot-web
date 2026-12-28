@@ -49,6 +49,10 @@ export function importCv(
   return result(api.POST("/cv-import/cvs", { signal, body }));
 }
 
+export function getProfileDraft(signal?: AbortSignal): Promise<ApiResult<ProfileDraftView>> {
+  return result(api.GET("/profile-draft", { signal }));
+}
+
 export function startDraft(
   from: DraftSource,
   signal?: AbortSignal,

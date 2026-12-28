@@ -3,27 +3,34 @@ import { useRouter } from "next/navigation";
 import { reason, UNEXPECTED, type Failure } from "@/app/perfil/importar/failure";
 import { isConnected, useClaudeStatus } from "@/app/perfil/importar/use-claude-status";
 import { textError, useCvFiles, type ReadFile } from "@/app/perfil/importar/use-cv-files";
-import { importCv, startDraft, type ApiError, type DraftSource } from "@/lib/api/browser";
+import { useDraftChoice, type PageDraft } from "@/app/perfil/importar/use-draft-choice";
+import {
+  getProfileDraft,
+  importCv,
+  startDraft,
+  type ApiError,
+  type DraftSource,
+} from "@/lib/api/browser";
 
 const MAX_FILE_NAME = 200;
+const GONE =
+  "A revisão em andamento não existe mais: ela foi salva ou descartada. Escolha de novo onde colocar os CVs.";
 
 export type Step = "choose" | "review" | "send";
-
-/** Where the CVs go: `DRAFT` adds to the review in progress, the others start one. */
-export type Source = "DRAFT" | DraftSource;
 
 /** Why the queue stopped before the end. */
 export type Stop = { kind: "offline" | "canceled" } | { kind: "error"; message: string };
 
-export function useCvImport(serverHasDraft: boolean) {
+export function useCvImport(page: PageDraft) {
   const claude = useClaudeStatus();
   const router = useRouter();
+  const draft = useDraftChoice(page);
   const cvFiles = useCvFiles();
   const { setFiles, patch, ready, reading } = cvFiles;
   const [step, setStep] = useState<Step>("choose");
-  const [picked, setPicked] = useState<Source | null>(null);
-  /** A draft started here, which the page may not know about yet. */
-  const [drafted, setDrafted] = useState(false);
+  // Past step 1, adding to the review stays the target even if the page now says there is
+  // none: the send asks, and says so, instead of quietly starting over.
+  const from = step !== "choose" && draft.picked === "DRAFT" ? "DRAFT" : draft.from;
   /** Ids in the order they are sent, fixed when the send starts. */
   const [queue, setQueue] = useState<number[]>([]);
   const [running, setRunning] = useState(false);
@@ -31,11 +38,8 @@ export function useCvImport(serverHasDraft: boolean) {
   const [startError, setStartError] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const sending = useRef<AbortController | null>(null);
-
-  const hasDraft = serverHasDraft || drafted;
-  // Starting over erases the review, so it has to be chosen.
-  const fallback: Source = hasDraft ? "DRAFT" : "EMPTY";
-  const from = picked === null || (picked === "DRAFT" && !hasDraft) ? fallback : picked;
+  /** The message of a review that is gone, until the owner goes on. */
+  const [gone, setGone] = useState("");
 
   // Leaving the screen cancels the import.
   useEffect(() => () => sending.current?.abort(), []);
@@ -48,8 +52,11 @@ export function useCvImport(serverHasDraft: boolean) {
   }, [running]);
 
   function readChosen() {
+    if (from === "DRAFT") draft.setFrom("DRAFT");
     cvFiles.readChosen();
     setStartError("");
+    setGone("");
+    setAnnouncement("");
     setStep("review");
   }
 
@@ -65,7 +72,13 @@ export function useCvImport(serverHasDraft: boolean) {
     ready.length > 0 &&
     ready.every((file) => !textError(file.cv.text));
 
-  /** Returns whether there is a draft to send to; says why when there is not. */
+  /** Ends a send before anything goes out, saying why unless it was canceled. */
+  function abandon(failure: string) {
+    setRunning(false);
+    setStartError(failure);
+  }
+
+  /** Starts the draft to send to. Returns whether there is one. */
   async function prepareDraft(source: DraftSource, signal: AbortSignal) {
     setAnnouncement("Preparando o rascunho…");
     let failure = "";
@@ -76,15 +89,56 @@ export function useCvImport(serverHasDraft: boolean) {
       failure = UNEXPECTED;
     }
     if (signal.aborted || failure) {
-      setRunning(false);
-      setStartError(signal.aborted ? "" : failure);
+      abandon(signal.aborted ? "" : failure);
       setAnnouncement("");
       return false;
     }
-    setDrafted(true);
-    // The next send adds to this draft unless chosen otherwise.
-    setPicked(null);
+    draft.started();
     return true;
+  }
+
+  /**
+   * Adding to a review that was saved or discarded elsewhere would go into an empty one,
+   * which would later replace the whole profile. So it is asked for before each send.
+   */
+  async function draftStillThere(signal: AbortSignal) {
+    let failure = "";
+    try {
+      const result = await getProfileDraft(signal);
+      if (!signal.aborted) {
+        if (result.ok) {
+          draft.exists();
+          return true;
+        }
+        if (result.kind === "error" && result.error.code === "NOT_FOUND") {
+          chooseAgain();
+          return false;
+        }
+        failure = reason(result);
+      }
+    } catch {
+      failure = UNEXPECTED;
+    }
+    abandon(signal.aborted ? "" : failure);
+    return false;
+  }
+
+  function chooseAgain() {
+    draft.gone();
+    // What was sent went to the review that is gone: sending it again is not wanted.
+    setFiles((current) =>
+      current
+        .filter((file) => file.status !== "done")
+        .map((file) => ({ ...file, status: "pending", sendError: "" })),
+    );
+    setQueue([]);
+    setStop(null);
+    setRunning(false);
+    setStep("choose");
+    cvFiles.clearTermMessage();
+    setGone(GONE);
+    setAnnouncement(GONE);
+    router.refresh();
   }
 
   async function send() {
@@ -93,7 +147,11 @@ export function useCvImport(serverHasDraft: boolean) {
     sending.current = controller;
     setRunning(true);
     setStartError("");
-    if (from !== "DRAFT" && !(await prepareDraft(from, controller.signal))) return;
+    const goOn =
+      from === "DRAFT"
+        ? await draftStillThere(controller.signal)
+        : await prepareDraft(from, controller.signal);
+    if (!goOn) return;
 
     // Portuguese first: the English version is matched against it.
     const ordered = [
@@ -112,6 +170,8 @@ export function useCvImport(serverHasDraft: boolean) {
     const controller = new AbortController();
     sending.current = controller;
     setRunning(true);
+    setStartError("");
+    if (!(await draftStillThere(controller.signal))) return;
     await run(
       all,
       all.filter((file) => file.status !== "done"),
@@ -184,7 +244,8 @@ export function useCvImport(serverHasDraft: boolean) {
     setFiles([]);
     setQueue([]);
     setStop(null);
-    setPicked(null);
+    setStartError("");
+    draft.forgetPick();
     back();
   }
 
@@ -192,9 +253,11 @@ export function useCvImport(serverHasDraft: boolean) {
     ...cvFiles,
     claude,
     step,
-    hasDraft,
+    hasDraft: draft.hasDraft,
+    draftUnreadable: draft.unreadable,
     from,
-    setFrom: setPicked,
+    setFrom: draft.setFrom,
+    gone,
     readChosen,
     hide,
     canSend,

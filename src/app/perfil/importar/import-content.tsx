@@ -5,14 +5,21 @@ import { getProfile, getProfileDraft, type ApiResult } from "@/lib/api/client";
 export async function ImportContent() {
   const [profile, draft] = await Promise.all([getProfile(), getProfileDraft()]);
   if (isOffline(profile) || isOffline(draft)) return <ApiOffline />;
-  return <CvImport hasProfile={exists(profile)} hasDraft={exists(draft)} />;
+  return (
+    <CvImport
+      hasProfile={profile.ok || !isMissing(profile)}
+      hasDraft={draft.ok}
+      // The editor reads the draft the same way, so it could not open it either.
+      draftUnreadable={!draft.ok && !isMissing(draft)}
+    />
+  );
 }
 
 function isOffline(result: ApiResult<unknown>) {
   return !result.ok && result.kind === "offline";
 }
 
-// Any error other than "not found" means something is there to be replaced.
-function exists(result: ApiResult<unknown>) {
-  return result.ok || (result.kind === "error" && result.error.code !== "NOT_FOUND");
+// Any other error means something is there to be replaced.
+function isMissing(result: ApiResult<unknown>) {
+  return !result.ok && result.kind === "error" && result.error.code === "NOT_FOUND";
 }
