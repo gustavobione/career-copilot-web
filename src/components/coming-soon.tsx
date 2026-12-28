@@ -1,9 +1,9 @@
 import { ScreenHeader } from "@/components/screen-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { Screen } from "@/lib/nav";
+import type { PlannedScreen } from "@/lib/nav";
 
-export function ComingSoon({ screen, title }: { screen: Screen; title?: string }) {
+export function ComingSoon({ screen, title }: { screen: PlannedScreen; title?: string }) {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 p-6">
       <ScreenHeader screen={screen} title={title}>

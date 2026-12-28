@@ -14,6 +14,10 @@ export type Screen = {
   href: string;
   label: string;
   icon: LucideIcon;
+};
+
+/** A screen still to be built, with what the placeholder says about it. */
+export type PlannedScreen = Screen & {
   milestone: string;
   summary: string;
   features: string[];
@@ -94,17 +98,11 @@ export const screens = {
     href: "/perfil",
     label: "Perfil",
     icon: UserRound,
-    milestone: "M1",
-    summary: "O perfil-mestre: a fonte única da verdade da sua carreira.",
-    features: ["Resumo do perfil", "Importar YAML", "Exportar YAML"],
   },
   cvs: {
     href: "/cvs",
     label: "CVs",
     icon: FileText,
-    milestone: "M1",
-    summary: "As versões do seu CV, geradas a partir do perfil-mestre.",
-    features: ["Lista de variantes (PT/EN)", "Abrir PDF amigável a ATS", "Ver HTML"],
   },
   oportunidade: {
     href: "/oportunidades",
@@ -120,7 +118,7 @@ export const screens = {
       "Botão \"Apliquei\" que cria a candidatura",
     ],
   },
-} satisfies Record<string, Screen>;
+} satisfies Record<string, Screen | PlannedScreen>;
 
 export const navGroups: { label: string; items: Screen[] }[] = [
   { label: "Busca", items: [screens.hoje, screens.radar, screens.pipeline] },
