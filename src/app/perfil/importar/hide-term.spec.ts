@@ -17,7 +17,7 @@ describe("hideTerm", () => {
     expect(found).toBe(true);
     expect(files[0]).toEqual({
       text: "[OUTRO_1], [OUTRO_2] e [OUTRO_1]. Nimbuses não.",
-      hidden: [outro(1, "Nimbus"), outro(2, "NIMBUS")],
+      hidden: [outro(1, "Nimbus"), outro(2, "NIMBUS"), outro(3, "nimbus")],
     });
   });
 
@@ -33,23 +33,28 @@ describe("hideTerm", () => {
 
   it("reusa a marca de uma grafia já oculta", () => {
     const { files } = hideTerm([file("Acme", [outro(1, "Acme")])], "acme");
-    expect(files[0]).toEqual({ text: "[OUTRO_1]", hidden: [outro(1, "Acme")] });
+    expect(files[0]).toEqual({
+      text: "[OUTRO_1]",
+      hidden: [outro(1, "Acme"), outro(2, "acme")],
+    });
   });
 
-  it.each(["NOME", "1", "NOME_1", "[NOME_1]", "Rua [NOME_1]"])(
-    "não mexe dentro de uma marca (%s)",
-    (term) => {
-      const input = file("Rua [NOME_1]");
-      const { files } = hideTerm([file("[NOME_1]")], term);
-      expect(files[0].text).toBe("[NOME_1]");
-      expect(hideTerm([input], "NOME").files[0]).toBe(input);
-    },
-  );
+  it.each([
+    ["a palavra da marca", "NOME", "[NOME_1] e o nome", "[NOME_1] e o [OUTRO_1]"],
+    ["o número da marca", "1", "[NOME_1] sala 1", "[NOME_1] sala [OUTRO_1]"],
+    ["o miolo da marca", "NOME_1", "[NOME_1] NOME_1", "[NOME_1] [OUTRO_1]"],
+    ["a marca inteira", "[NOME_1]", "[NOME_1]", "[NOME_1]"],
+    ["um trecho com a marca", "Rua [NOME_1]", "Rua [NOME_1]", "Rua [NOME_1]"],
+  ])("não mexe dentro de uma marca: %s", (_, term, text, expected) => {
+    const { files, found } = hideTerm([file(text)], term);
+    expect(files[0].text).toBe(expected);
+    expect(found).toBe(text !== expected);
+  });
 
   it("aceita termos com símbolos e nomes quebrados em linhas", () => {
     const { files } = hideTerm([file("C++ (Acme)\nMaria\nExemplo")], "Maria Exemplo");
     expect(files[0].text).toBe("C++ (Acme)\n[OUTRO_1]");
-    expect(files[0].hidden).toEqual([outro(1, "Maria\nExemplo")]);
+    expect(files[0].hidden).toEqual([outro(1, "Maria\nExemplo"), outro(2, "Maria Exemplo")]);
     expect(hideTerm([file("uso C++ hoje")], "C++").files[0].text).toBe("uso [OUTRO_1] hoje");
   });
 
@@ -59,11 +64,33 @@ describe("hideTerm", () => {
     );
   });
 
-  it("termo que não aparece: nada muda", () => {
-    const input = file("Acme");
-    const { files, found } = hideTerm([input], "Zeta");
+  it("leva o termo à lista de todos os arquivos, mesmo onde não aparece", () => {
+    const { files, found } = hideTerm([file("Acme"), file("[OUTRO_2]", [outro(2, "Beta")])], "Acme");
+    expect(found).toBe(true);
+    expect(files[1]).toEqual({ text: "[OUTRO_2]", hidden: [outro(2, "Beta"), outro(3, "Acme")] });
+  });
+
+  it("termo que não aparece em nenhum: o texto fica e ele entra na lista", () => {
+    const { files, found } = hideTerm([file("Acme")], "  Zeta   Um ");
     expect(found).toBe(false);
-    expect(files[0]).toBe(input);
+    expect(files[0]).toEqual({ text: "Acme", hidden: [outro(1, "Zeta Um")] });
+  });
+
+  it("não repete uma grafia que já está na lista", () => {
+    const input = file("Acme", [outro(1, "Zeta")]);
+    expect(hideTerm([input], "Zeta").files[0]).toBe(input);
+  });
+
+  it("normaliza o termo para NFC", () => {
+    const { files } = hideTerm([file("Jos\u00e9")], "Jose\u0301");
+    expect(files[0].text).toBe("[OUTRO_1]");
+    expect(files[0].hidden).toEqual([outro(1, "Jos\u00e9")]);
+  });
+
+  it("não termina antes de um acento solto", () => {
+    expect(hideTerm([file("Jose\u0301 e Jose")], "Jose").files[0].text).toBe(
+      "Jose\u0301 e [OUTRO_1]",
+    );
   });
 
   it("termo vazio não faz nada", () => {

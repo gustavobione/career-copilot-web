@@ -13,6 +13,8 @@ const KINDS: Record<CvText["hidden"][number]["kind"], string> = {
 
 /** What stays on the PC. These values are shown on this screen and nowhere else. */
 export function HiddenList({ cv }: { cv: CvText }) {
+  // The list sent also holds what may only be in the profile.
+  const inText = cv.hidden.filter((item) => cv.text.includes(item.placeholder));
   return (
     <div className="space-y-2">
       {cv.identity.name ? (
@@ -24,11 +26,11 @@ export function HiddenList({ cv }: { cv: CvText }) {
           Nenhum nome foi achado. Se o seu nome está no texto, use “Ocultar também”.
         </p>
       )}
-      {cv.hidden.length > 0 && (
+      {inText.length > 0 && (
         <details open>
-          <summary className="cursor-pointer font-medium">Ocultado ({cv.hidden.length})</summary>
+          <summary className="cursor-pointer font-medium">Ocultado ({inText.length})</summary>
           <ul className="mt-1 space-y-1">
-            {cv.hidden.map((item) => (
+            {inText.map((item) => (
               <li key={item.placeholder} className="wrap-anywhere">
                 <code className="font-mono">{item.placeholder}</code> {item.value}{" "}
                 <span className="text-muted-foreground">({KINDS[item.kind]})</span>
