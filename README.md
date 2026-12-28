@@ -23,6 +23,10 @@
 Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind 4 · shadcn/ui (Base UI) · Vitest + Testing Library ·
 cliente tipado da API com `openapi-typescript` + `openapi-fetch`.
 
+## Tema
+
+Modo claro, escuro ou do sistema, pelo botão no topo. Todas as cores ficam em `src/app/globals.css`, como variáveis da paleta do Tailwind.
+
 ## Rodando local
 
 ```bash
