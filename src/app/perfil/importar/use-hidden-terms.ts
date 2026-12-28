@@ -3,8 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { reason, UNEXPECTED } from "@/app/perfil/importar/failure";
 import { getHiddenTerms, removeHiddenTerm, type HiddenTerm } from "@/lib/api/browser";
 
-/** Read every time the list comes to be `shown`. */
-export function useHiddenTerms(shown: boolean) {
+export const LOAD_FAILED = "Não consegui carregar os termos ocultos.";
+
+/** Read every time the list comes to be `shown`; `announce` writes to the status line. */
+export function useHiddenTerms(shown: boolean, announce: (message: string) => void) {
   const [terms, setTerms] = useState<HiddenTerm[]>([]);
   const [failed, setFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -15,6 +17,10 @@ export function useHiddenTerms(shown: boolean) {
   const [removedAt, setRemovedAt] = useState<{ index: number } | null>(null);
   /** A list read before a removal must not bring the term back. */
   const removed = useRef(new Set<number>());
+  /** Whether the owner asked for the list again: the alert only speaks the first time. */
+  const asked = useRef(false);
+  // The error of a removal is about this visit to the list.
+  if (!shown && removeError) setRemoveError("");
 
   const focusMoved = useCallback(() => setRemovedAt(null), []);
 
@@ -25,6 +31,8 @@ export function useHiddenTerms(shown: boolean) {
       if (controller.signal.aborted) return;
       setRetrying(false);
       setFailed(list === null);
+      if (asked.current && list === null) announce(LOAD_FAILED);
+      asked.current = false;
       if (list) setTerms(list.filter(({ id }) => !removed.current.has(id)));
     };
     getHiddenTerms(controller.signal).then(
@@ -32,9 +40,13 @@ export function useHiddenTerms(shown: boolean) {
       () => finish(null),
     );
     return () => controller.abort();
-  }, [shown, attempt]);
+  }, [shown, attempt, announce]);
 
   function retry() {
+    asked.current = true;
+    setRemoveError("");
+    // Emptied, so that the same failure is announced again.
+    announce("");
     setRetrying(true);
     setAttempt((current) => current + 1);
   }

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { HiddenTermsState } from "@/app/perfil/importar/use-hidden-terms";
+import { LOAD_FAILED, type HiddenTermsState } from "@/app/perfil/importar/use-hidden-terms";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { HiddenTerm } from "@/lib/api/browser";
@@ -45,7 +45,7 @@ export function HiddenTerms({
       {failed && (
         <Alert variant="destructive">
           <AlertDescription className="space-y-2">
-            <p>Não consegui carregar os termos ocultos.</p>
+            <p>{LOAD_FAILED}</p>
             <Button
               variant="outline"
               size="sm"

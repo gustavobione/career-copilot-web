@@ -29,7 +29,8 @@ export function useCvImport(page: PageDraft) {
   const cvFiles = useCvFiles();
   const { setFiles, patch, ready, reading } = cvFiles;
   const [step, setStep] = useState<Step>("choose");
-  const hidden = useHiddenTerms(step === "choose");
+  const [announcement, setAnnouncement] = useState("");
+  const hidden = useHiddenTerms(step === "choose", setAnnouncement);
   // Past step 1, adding to the review stays the target even if the page now says there is
   // none: the import fails, and the screen says so, instead of quietly starting over.
   const from = step !== "choose" && draft.picked === "DRAFT" ? "DRAFT" : draft.from;
@@ -38,7 +39,6 @@ export function useCvImport(page: PageDraft) {
   const [running, setRunning] = useState(false);
   const [stop, setStop] = useState<Stop | null>(null);
   const [startError, setStartError] = useState("");
-  const [announcement, setAnnouncement] = useState("");
   const sending = useRef<AbortController | null>(null);
   /** The message of a review that is gone, until the owner goes on. */
   const [gone, setGone] = useState("");

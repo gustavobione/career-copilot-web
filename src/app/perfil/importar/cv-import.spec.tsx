@@ -1075,3 +1075,63 @@ describe("o termo retirado sai também dos CVs já lidos", () => {
     expect(textOf("qa.pdf").value).toBe("Fiz o Boreal");
   });
 });
+
+describe("avisos da lista de termos", () => {
+  const listed = (count: number) => screen.findByText(`Termos sempre ocultos (${count})`);
+  const LOAD_FAILED = "Não consegui carregar os termos ocultos.";
+  const REMOVE_FAILED = /Não consegui deixar de ocultar/;
+
+  async function failRemoval() {
+    stored.mockResolvedValue(termList("Nimbus"));
+    takeBack.mockResolvedValue({ ok: false, kind: "offline" });
+    const view = await review(["qa.pdf"]);
+    await view.user.click(button("Voltar"));
+    await view.user.click(await listed(1));
+    await view.user.click(button("Deixar de ocultar Nimbus"));
+    await screen.findByText(REMOVE_FAILED);
+    return view;
+  }
+
+  it("o erro da retirada some ao sair do passo 1", async () => {
+    const { user } = await failRemoval();
+    stored.mockReturnValue(new Promise(() => {}));
+    await user.click(button("Continuar"));
+    await user.click(button("Voltar"));
+    expect(screen.queryByText(REMOVE_FAILED)).not.toBeInTheDocument();
+  });
+
+  it("o erro que chega depois de sair do passo 1 não aparece na volta", async () => {
+    stored.mockResolvedValue(termList("Nimbus"));
+    let answer!: (result: ApiResult<never>) => void;
+    takeBack.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { user } = await review(["qa.pdf"]);
+    await user.click(button("Voltar"));
+    await user.click(await listed(1));
+    await user.click(button("Deixar de ocultar Nimbus"));
+    await user.click(button("Continuar"));
+    await act(async () => answer({ ok: false, kind: "offline" }));
+    await user.click(button("Voltar"));
+    expect(screen.queryByText(REMOVE_FAILED)).not.toBeInTheDocument();
+  });
+
+  it("cada nova falha ao carregar é anunciada, com o botão no lugar e com o foco", async () => {
+    stored.mockResolvedValue({ ok: false, kind: "offline" });
+    const { user } = setup();
+    await screen.findByText(LOAD_FAILED);
+    const retry = button("Tentar de novo");
+    // The first one is announced by the alert itself.
+    expect(screen.getByRole("status")).not.toHaveTextContent(LOAD_FAILED);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let answer!: (result: ApiResult<never>) => void;
+      stored.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await user.click(retry);
+      // Emptied while asking, so that the same text is announced again.
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+      await act(async () => answer({ ok: false, kind: "offline" }));
+      expect(screen.getByRole("status")).toHaveTextContent(LOAD_FAILED);
+      expect(button("Tentar de novo")).toBe(retry);
+      expect(retry).toHaveFocus();
+    }
+  });
+});
