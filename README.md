@@ -1,5 +1,7 @@
 # career-copilot · Web
 
+[![CI](https://github.com/gustavobione/career-copilot-web/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gustavobione/career-copilot-web/actions/workflows/ci.yml)
+
 > Interface do career-copilot, um "olheiro" pessoal de vagas e freelas: encontra oportunidades, dá nota de aderência,
 > escolhe ou adapta o CV **sem inventar nada**, acompanha o funil e mostra o que estudar para conseguir mais vagas.
 
@@ -28,6 +30,8 @@ cliente tipado da API com `openapi-typescript` + `openapi-fetch`.
 Modo claro, escuro ou do sistema, pelo botão no topo. Todas as cores ficam em `src/app/globals.css`, como variáveis da paleta do Tailwind.
 
 ## Rodando local
+
+Precisa do Node 22.13+, 24 ou 26.
 
 ```bash
 npm install
