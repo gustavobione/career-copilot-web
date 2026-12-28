@@ -27,8 +27,9 @@ cliente tipado da API com `openapi-typescript` + `openapi-fetch`.
 
 ```bash
 npm install
-cp .env.example .env.local
 npm run dev            # http://localhost:3000  (a API roda em 127.0.0.1:3001)
 ```
+
+O Next.js lê o arquivo `.env` sozinho. Só ao clonar pela primeira vez é preciso criá-lo, a partir do `.env.example`.
 
 Scripts: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run api:types` (com a API rodando).
