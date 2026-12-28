@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import createClient from "openapi-fetch";
 import type { components, paths } from "@/lib/api/schema";
 
@@ -15,7 +16,12 @@ const api = createClient<paths>({
   baseUrl: process.env.API_URL || "http://127.0.0.1:3001",
   cache: "no-store",
   // Looked up on each call: Next.js patches `fetch` and tests stub it.
-  fetch: (request) => globalThis.fetch(request),
+  // `io()` first: with only a `Request`, `next dev` misses its `no-store` and
+  // calls the API while prerendering, which ends in a `Date.now()` error.
+  fetch: async (request) => {
+    await io();
+    return globalThis.fetch(request);
+  },
 });
 
 export function getProfile(): Promise<ApiResult<Profile>> {

@@ -13,6 +13,9 @@ const profile: Profile = {
   variants: [],
 };
 
+const { io } = vi.hoisted(() => ({ io: vi.fn(() => Promise.resolve()) }));
+vi.mock("next/cache", () => ({ io }));
+
 const fetchMock = vi.fn<(request: Request) => Promise<Response>>();
 vi.stubGlobal("fetch", fetchMock);
 
@@ -61,6 +64,21 @@ describe("cliente da API", () => {
     respond(200, profile);
     await getProfile();
     expect(sentRequest().cache).toBe("no-store");
+  });
+
+  // In dev, Next.js only waits for the request time when told to.
+  it("só chama o fetch depois que o io() resolve", async () => {
+    let release = () => {};
+    io.mockReturnValueOnce(new Promise<void>((resolve) => (release = resolve)));
+    respond(200, profile);
+
+    const result = getProfile();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    release();
+    await expect(result).resolves.toEqual({ ok: true, data: profile });
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("fetch rejeitado por falha de rede → offline", async () => {
