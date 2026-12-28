@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   discardDraft,
   getLlmStatus,
-  getProfileDraft,
   importCv,
   publishDraft,
   readCvPdf,
@@ -47,7 +46,6 @@ afterEach(() => {
 describe("chamadas do navegador à API", () => {
   it.each([
     ["getLlmStatus", () => getLlmStatus(), "GET", "/llm/status"],
-    ["getProfileDraft", () => getProfileDraft(), "GET", "/profile-draft"],
     ["importCv", () => importCv(body), "POST", "/cv-import/cvs"],
     ["startDraft", () => startDraft("EMPTY"), "POST", "/profile-draft"],
     ["saveDraft", () => saveDraft({} as ProfileDraft), "PUT", "/profile-draft"],

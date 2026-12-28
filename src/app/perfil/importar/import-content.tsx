@@ -6,11 +6,14 @@ export async function ImportContent() {
   const [profile, draft] = await Promise.all([getProfile(), getProfileDraft()]);
   if (isOffline(profile) || isOffline(draft)) return <ApiOffline />;
   return (
+    // One object, so that the screen can tell each new read from the one before.
     <CvImport
-      hasProfile={profile.ok || !isMissing(profile)}
-      hasDraft={draft.ok}
-      // The editor reads the draft the same way, so it could not open it either.
-      draftUnreadable={!draft.ok && !isMissing(draft)}
+      page={{
+        hasProfile: profile.ok || !isMissing(profile),
+        hasDraft: draft.ok,
+        // The editor reads the draft the same way, so it could not open it either.
+        draftUnreadable: !draft.ok && !isMissing(draft),
+      }}
     />
   );
 }

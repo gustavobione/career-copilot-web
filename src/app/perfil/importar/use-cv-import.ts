@@ -4,13 +4,7 @@ import { reason, UNEXPECTED, type Failure } from "@/app/perfil/importar/failure"
 import { isConnected, useClaudeStatus } from "@/app/perfil/importar/use-claude-status";
 import { textError, useCvFiles, type ReadFile } from "@/app/perfil/importar/use-cv-files";
 import { useDraftChoice, type PageDraft } from "@/app/perfil/importar/use-draft-choice";
-import {
-  getProfileDraft,
-  importCv,
-  startDraft,
-  type ApiError,
-  type DraftSource,
-} from "@/lib/api/browser";
+import { importCv, startDraft, type ApiError, type DraftSource } from "@/lib/api/browser";
 
 const MAX_FILE_NAME = 200;
 const GONE =
@@ -29,7 +23,7 @@ export function useCvImport(page: PageDraft) {
   const { setFiles, patch, ready, reading } = cvFiles;
   const [step, setStep] = useState<Step>("choose");
   // Past step 1, adding to the review stays the target even if the page now says there is
-  // none: the send asks, and says so, instead of quietly starting over.
+  // none: the import fails, and the screen says so, instead of quietly starting over.
   const from = step !== "choose" && draft.picked === "DRAFT" ? "DRAFT" : draft.from;
   /** Ids in the order they are sent, fixed when the send starts. */
   const [queue, setQueue] = useState<number[]>([]);
@@ -98,31 +92,9 @@ export function useCvImport(page: PageDraft) {
   }
 
   /**
-   * Adding to a review that was saved or discarded elsewhere would go into an empty one,
-   * which would later replace the whole profile. So it is asked for before each send.
+   * The review was saved or discarded on another screen: nothing more is sent, and the
+   * owner chooses again, so that no empty one later replaces the whole profile.
    */
-  async function draftStillThere(signal: AbortSignal) {
-    let failure = "";
-    try {
-      const result = await getProfileDraft(signal);
-      if (!signal.aborted) {
-        if (result.ok) {
-          draft.exists();
-          return true;
-        }
-        if (result.kind === "error" && result.error.code === "NOT_FOUND") {
-          chooseAgain();
-          return false;
-        }
-        failure = reason(result);
-      }
-    } catch {
-      failure = UNEXPECTED;
-    }
-    abandon(signal.aborted ? "" : failure);
-    return false;
-  }
-
   function chooseAgain() {
     draft.gone();
     // What was sent went to the review that is gone: sending it again is not wanted.
@@ -147,11 +119,7 @@ export function useCvImport(page: PageDraft) {
     sending.current = controller;
     setRunning(true);
     setStartError("");
-    const goOn =
-      from === "DRAFT"
-        ? await draftStillThere(controller.signal)
-        : await prepareDraft(from, controller.signal);
-    if (!goOn) return;
+    if (from !== "DRAFT" && !(await prepareDraft(from, controller.signal))) return;
 
     // Portuguese first: the English version is matched against it.
     const ordered = [
@@ -170,8 +138,6 @@ export function useCvImport(page: PageDraft) {
     const controller = new AbortController();
     sending.current = controller;
     setRunning(true);
-    setStartError("");
-    if (!(await draftStillThere(controller.signal))) return;
     await run(
       all,
       all.filter((file) => file.status !== "done"),
@@ -202,6 +168,7 @@ export function useCvImport(page: PageDraft) {
           patch(file.id, { status: "done" });
           continue;
         }
+        if (result.kind === "error" && result.error.code === "NOT_FOUND") return chooseAgain();
         stopped = stopFor(result);
         if (stopped) {
           patch(file.id, { status: "pending" });

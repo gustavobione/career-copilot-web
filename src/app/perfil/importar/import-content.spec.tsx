@@ -36,7 +36,7 @@ describe("ImportContent", () => {
   ])("%s", async (_, profile, draft, hasProfile, hasDraft, draftUnreadable) => {
     await renderContent(profile, draft);
     expect(
-      screen.getByText(JSON.stringify({ hasProfile, hasDraft, draftUnreadable })),
+      screen.getByText(JSON.stringify({ page: { hasProfile, hasDraft, draftUnreadable } })),
     ).toBeInTheDocument();
   });
 

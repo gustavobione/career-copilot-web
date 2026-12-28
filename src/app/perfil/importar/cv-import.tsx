@@ -6,6 +6,7 @@ import { ReviewStep } from "@/app/perfil/importar/review-step";
 import { SendStep } from "@/app/perfil/importar/send-step";
 import { isConnected } from "@/app/perfil/importar/use-claude-status";
 import { useCvImport, type Step } from "@/app/perfil/importar/use-cv-import";
+import type { PageDraft } from "@/app/perfil/importar/use-draft-choice";
 
 const TITLES: Record<Step, string> = {
   choose: "Escolher os CVs",
@@ -14,16 +15,8 @@ const TITLES: Record<Step, string> = {
 };
 
 /** Imports CVs in PDF: choose, check what leaves the PC, send one by one. */
-export function CvImport({
-  hasProfile,
-  hasDraft,
-  draftUnreadable = false,
-}: {
-  hasProfile: boolean;
-  hasDraft: boolean;
-  draftUnreadable?: boolean;
-}) {
-  const state = useCvImport({ hasProfile, hasDraft, draftUnreadable });
+export function CvImport({ page }: { page: PageDraft }) {
+  const state = useCvImport(page);
   const { step, running } = state;
   const connected = isConnected(state.claude.status);
   const { asked } = state.claude;
@@ -53,7 +46,7 @@ export function CvImport({
         {state.announcement}
       </p>
       {step === "choose" && (
-        <ChooseStep state={state} hasProfile={hasProfile} />
+        <ChooseStep state={state} hasProfile={page.hasProfile} />
       )}
       {step === "review" && <ReviewStep state={state} />}
       {step === "send" && <SendStep state={state} cancelRef={action} />}

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CvImport } from "@/app/perfil/importar/cv-import";
 import {
   getLlmStatus,
-  getProfileDraft,
   importCv,
   readCvPdf,
   startDraft,
@@ -16,7 +15,6 @@ import {
 
 vi.mock("@/lib/api/browser", () => ({
   getLlmStatus: vi.fn(),
-  getProfileDraft: vi.fn(),
   readCvPdf: vi.fn(),
   importCv: vi.fn(),
   startDraft: vi.fn(),
@@ -28,7 +26,6 @@ const status = vi.mocked(getLlmStatus);
 const read = vi.mocked(readCvPdf);
 const send = vi.mocked(importCv);
 const start = vi.mocked(startDraft);
-const current = vi.mocked(getProfileDraft);
 
 const connected = { ok: true, data: { connected: true, message: "Claude conectado." } } as const;
 const disconnected = {
@@ -75,11 +72,16 @@ const sentNames = () => send.mock.calls.map(([body]) => body.fileName);
 /** What the screen says about one file. */
 const fileRow = (name: string) => screen.getByRole("heading", { name }).closest("li")!;
 
-function setup(
-  props: { hasProfile?: boolean; hasDraft?: boolean; draftUnreadable?: boolean } = {},
-) {
+type Props = { hasProfile?: boolean; hasDraft?: boolean; draftUnreadable?: boolean };
+
+/** The screen with what one read of the page answered. */
+const screenWith = ({ hasProfile = false, hasDraft = false, draftUnreadable = false }: Props) => (
+  <CvImport page={{ hasProfile, hasDraft, draftUnreadable }} />
+);
+
+function setup(props: Props = {}) {
   const user = userEvent.setup();
-  const view = render(<CvImport hasProfile={false} hasDraft={false} {...props} />);
+  const view = render(screenWith(props));
   return { user, ...view };
 }
 
@@ -99,7 +101,6 @@ beforeEach(() => {
   status.mockResolvedValue(connected);
   read.mockImplementation(async (file) => ({ ok: true, data: cvText(file.name) }));
   start.mockResolvedValue(done);
-  current.mockResolvedValue(done);
   send.mockResolvedValue(done);
 });
 
@@ -652,7 +653,7 @@ describe("3. organizar", () => {
     // Before the refreshed page arrives, the screen already knows about the draft.
     expect(screen.getByRole("link", { name: "Continuar a revisão" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Juntar à revisão em andamento" })).toBeChecked();
-    rerender(<CvImport hasProfile={false} hasDraft />);
+    rerender(screenWith({ hasProfile: false, hasDraft: true }));
     expect(screen.getByRole("radio", { name: "Juntar à revisão em andamento" })).toBeChecked();
 
     start.mockClear();
@@ -697,150 +698,114 @@ describe("a revisão salva ou descartada em outra tela", () => {
     [false, "Começar do zero", "EMPTY"],
     [true, "Juntar ao perfil atual", "PROFILE"],
   ])(
-    "no primeiro envio, nada sai e a escolha volta (perfil: %s)",
+    "no primeiro envio, a fila para e a escolha volta (perfil: %s)",
     async (hasProfile, option, from) => {
-      current.mockResolvedValue(noDraft());
-      const { user } = await review(["qa.pdf"], { hasDraft: true, hasProfile });
-      await user.type(textOf("qa.pdf"), " mais");
+      send.mockResolvedValueOnce(noDraft());
+      const { user } = await review(["a.pdf", "b.pdf"], { hasDraft: true, hasProfile });
+      await user.type(textOf("a.pdf"), " mais");
       await user.click(sendButton());
 
       expect(await screen.findByRole("alert")).toHaveTextContent(GONE);
       expect(screen.getByRole("status")).toHaveTextContent(GONE);
       expect(heading("Escolher os CVs")).toHaveFocus();
-      expect(current).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
+      expect(sentNames()).toEqual(["a.pdf"]);
       expect(start).not.toHaveBeenCalled();
-      expect(send).not.toHaveBeenCalled();
       expect(refresh).toHaveBeenCalled();
       // The page still says there is a draft: the newer answer wins.
       expect(joinOption()).not.toBeInTheDocument();
       expect(screen.queryByText(/rascunho em revisão/)).not.toBeInTheDocument();
       if (hasProfile) expect(screen.getByRole("radio", { name: option })).toBeChecked();
 
+      send.mockClear();
       await user.click(button("Continuar"));
-      expect(textOf("qa.pdf").value).toMatch(/ mais$/);
+      expect(textOf("a.pdf").value).toMatch(/ mais$/);
       await user.click(sendButton());
-      await waitFor(() => expect(sentNames()).toEqual(["qa.pdf"]));
+      await waitFor(() => expect(sentNames()).toEqual(["a.pdf", "b.pdf"]));
       expect(start).toHaveBeenCalledExactlyOnceWith(from, expect.any(AbortSignal));
     },
   );
 
-  it("ao tentar os que faltam, nada sai e só eles ficam na lista", async () => {
-    send
-      .mockResolvedValueOnce(done)
-      .mockResolvedValueOnce(failure("LLM_LIMIT", "O limite do plano acabou.", 429));
-    const { user } = await review(["a.pdf", "b.pdf"]);
+  it("no meio da fila, só os não enviados ficam na lista", async () => {
+    send.mockResolvedValueOnce(done).mockResolvedValueOnce(noDraft());
+    const { user } = await review(["a.pdf", "b.pdf", "c.pdf"]);
     await user.type(screen.getByRole("textbox", { name: "Ocultar também" }), "Nimbus{Enter}");
     await user.click(sendButton());
-    const retry = await screen.findByRole("button", { name: "Tentar os que faltam" });
-
-    current.mockResolvedValue(noDraft());
-    send.mockClear();
-    await user.click(retry);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(GONE);
     expect(heading("Escolher os CVs")).toHaveFocus();
-    expect(send).not.toHaveBeenCalled();
-    expect(start).toHaveBeenCalledOnce();
+    expect(sentNames()).toEqual(["a.pdf", "b.pdf"]);
     expect(joinOption()).not.toBeInTheDocument();
 
+    send.mockClear();
     await user.click(button("Continuar"));
     expect(screen.queryByText(GONE)).not.toBeInTheDocument();
-    expect(fileNames()).toEqual(["b.pdf"]);
+    expect(fileNames()).toEqual(["b.pdf", "c.pdf"]);
     expect(textOf("b.pdf").value).toContain("[OUTRO_1]");
     await user.click(sendButton());
-    await waitFor(() => expect(sentNames()).toEqual(["b.pdf"]));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("2 de 2 prontos."));
+    expect(sentNames()).toEqual(["b.pdf", "c.pdf"]);
     expect(start).toHaveBeenCalledTimes(2);
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 de 1 prontos."));
+  });
+
+  it("ao tentar os que faltam, só eles ficam na lista", async () => {
+    send
+      .mockResolvedValueOnce(done)
+      .mockResolvedValueOnce(failure("LLM_LIMIT", "O limite do plano acabou.", 429))
+      .mockResolvedValueOnce(noDraft());
+    const { user } = await review(["a.pdf", "b.pdf"]);
+    await user.click(sendButton());
+    await user.click(await screen.findByRole("button", { name: "Tentar os que faltam" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(GONE);
+    expect(heading("Escolher os CVs")).toHaveFocus();
+    expect(screen.queryByText("O limite do plano acabou.")).not.toBeInTheDocument();
+    await user.click(button("Continuar"));
+    expect(fileNames()).toEqual(["b.pdf"]);
   });
 
   it("a página relida durante a conferência não troca a escolha sem avisar", async () => {
-    current.mockResolvedValue(noDraft());
+    send.mockResolvedValueOnce(noDraft());
     const { user, rerender } = await review(["qa.pdf"], { hasDraft: true });
-    rerender(<CvImport hasProfile hasDraft={false} />);
+    rerender(screenWith({ hasProfile: true }));
     await user.click(sendButton());
     expect(await screen.findByRole("alert")).toHaveTextContent(GONE);
     expect(start).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
     expect(screen.getByRole("radio", { name: "Juntar ao perfil atual" })).toBeChecked();
   });
 
   it("volta a oferecer quando a página disser que há outra", async () => {
-    current.mockResolvedValue(noDraft());
+    send.mockResolvedValueOnce(noDraft());
     const { user, rerender } = await review(["qa.pdf"], { hasDraft: true });
     await user.click(sendButton());
     await screen.findByRole("alert");
 
-    rerender(<CvImport hasProfile hasDraft={false} />);
+    rerender(screenWith({ hasProfile: true }));
     expect(screen.getByRole("radio", { name: "Juntar ao perfil atual" })).toBeChecked();
-    rerender(<CvImport hasProfile hasDraft />);
+    rerender(screenWith({ hasProfile: true, hasDraft: true }));
     expect(joinOption()).toBeChecked();
   });
 
-  it("a resposta nova da página vale mais que o rascunho começado aqui", async () => {
+  it("cada leitura nova da página vale, mesmo com a resposta de antes", async () => {
     const { user, rerender } = await review(["qa.pdf"]);
     await user.click(sendButton());
     await user.click(await screen.findByRole("button", { name: "Importar outros PDFs" }));
-    rerender(<CvImport hasProfile={false} hasDraft />);
     expect(joinOption()).toBeChecked();
-    rerender(<CvImport hasProfile hasDraft={false} />);
+
+    // Saved on another screen: the page reads "no draft" again, as it did at first.
+    rerender(screenWith({}));
     expect(joinOption()).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Continuar a revisão" })).not.toBeInTheDocument();
   });
 
-  it("existindo ainda, os que faltam seguem", async () => {
-    send.mockResolvedValueOnce(failure("LLM_FAILED", "Falhou.", 502));
-    const { user } = await review();
-    await user.click(sendButton());
-    await user.click(await screen.findByRole("button", { name: "Tentar os que faltam" }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 de 1 prontos."));
-    expect(current).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
-    expect(sentNames()).toEqual(["qa.pdf", "qa.pdf"]);
-  });
-
-  it.each([
-    [{ ok: false, kind: "offline" } as const, "A API não está rodando."],
-    [failure("INTERNAL", "O rascunho salvo não tem o formato atual.", 500), "O rascunho salvo não tem o formato atual."],
-  ])("sem conseguir conferir, nada sai e o motivo aparece (%#)", async (result, message) => {
-    current.mockResolvedValue(result);
-    const { user } = await review(["qa.pdf"], { hasDraft: true });
-    await user.click(sendButton());
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(heading("Conferir o texto")).toBeInTheDocument();
-    expect(start).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [{ ok: false, kind: "offline" } as const, "A API não está rodando."],
-    [failure("INTERNAL", "Erro interno.", 500), "Erro interno."],
-  ])("ao tentar de novo sem conseguir conferir, o motivo aparece (%#)", async (result, message) => {
-    send.mockResolvedValueOnce(failure("LLM_FAILED", "Falhou.", 502));
+  it("a API fora do ar duas vezes avisa uma vez só", async () => {
+    send.mockResolvedValue({ ok: false, kind: "offline" });
     const { user } = await review();
     await user.click(sendButton());
     const retry = await screen.findByRole("button", { name: "Tentar os que faltam" });
-    current.mockResolvedValue(result);
-    send.mockClear();
     await user.click(retry);
-    expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(send).not.toHaveBeenCalled();
-    expect(heading("Organizar")).toBeInTheDocument();
-    expect(fileRow("qa.pdf")).toHaveTextContent("Falhou.");
-
-    current.mockResolvedValue(done);
-    await user.click(button("Tentar os que faltam"));
-    await waitFor(() => expect(sentNames()).toEqual(["qa.pdf"]));
-    expect(screen.queryByText(message)).not.toBeInTheDocument();
-  });
-
-  it("cancelar durante a conferência não envia nada", async () => {
-    current.mockImplementation((signal) => hang(signal));
-    send.mockResolvedValueOnce(failure("LLM_FAILED", "Falhou.", 502));
-    const { user } = await review();
-    await user.click(sendButton());
-    await user.click(await screen.findByRole("button", { name: "Tentar os que faltam" }));
-    await user.click(button("Cancelar"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("0 de 1 prontos."));
     await screen.findByRole("button", { name: "Tentar os que faltam" });
-    expect(send).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getAllByText(/A API não está rodando/)).toHaveLength(1);
   });
 });
 
