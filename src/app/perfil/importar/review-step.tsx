@@ -146,7 +146,7 @@ function ReviewFile({ file, state }: { file: CvFile; state: CvImportState }) {
             variant="outline"
             onClick={() => state.retryRead(file.id)}
             // One PDF is read at a time.
-            disabled={state.reading}
+            disabled={state.reading || state.running}
             focusableWhenDisabled
             aria-describedby={`${id}-name`}
             className="aria-disabled:opacity-50"
