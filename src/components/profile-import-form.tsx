@@ -8,9 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
+// Next.js limits a Server Action body to 1 MiB; the margin covers what the form adds to the text.
+const MAX_FILE_BYTES = 1_000_000;
+
 export function ProfileImportForm({ replaces = false }: { replaces?: boolean }) {
   const id = useId();
   const [yaml, setYaml] = useState("");
+  const [fileError, setFileError] = useState("");
   const [state, formAction, pending] = useActionState(
     async (prev: ImportState, formData: FormData) => {
       const next = await importProfileAction(prev, formData);
@@ -23,11 +27,21 @@ export function ProfileImportForm({ replaces = false }: { replaces?: boolean }) 
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (file) setYaml(await file.text());
+    if (!file) return;
+    setFileError("");
+    if (file.size > MAX_FILE_BYTES) {
+      setFileError("O arquivo tem mais de 1 MB e não pode ser importado.");
+      return;
+    }
+    try {
+      setYaml(await file.text());
+    } catch {
+      setFileError("Não foi possível ler o arquivo.");
+    }
   }
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form action={formAction} onSubmit={() => setFileError("")} className="space-y-4">
       <div className="space-y-1.5">
         <label htmlFor={`${id}-file`} className="block font-medium">
           Arquivo YAML
@@ -40,7 +54,13 @@ export function ProfileImportForm({ replaces = false }: { replaces?: boolean }) 
           onChange={readFile}
           // Choosing the same file again, after editing it, must fire `change`.
           onClick={(event) => (event.currentTarget.value = "")}
+          aria-describedby={fileError ? `${id}-file-error` : undefined}
         />
+        {fileError && (
+          <Alert variant="destructive">
+            <AlertDescription id={`${id}-file-error`}>{fileError}</AlertDescription>
+          </Alert>
+        )}
       </div>
 
       <div className="space-y-1.5">

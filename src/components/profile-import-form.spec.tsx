@@ -149,4 +149,39 @@ describe("ProfileImportForm", () => {
     await user.upload(fileInput(), file);
     await waitFor(() => expect(textarea()).toHaveValue("identity:\n  name: Ana Exemplo\n"));
   });
+
+  it.each([
+    ["ilegível", "Não foi possível ler o arquivo."],
+    ["grande", "O arquivo tem mais de 1 MB e não pode ser importado."],
+  ])("arquivo %s → avisa e mantém o texto, até escolher um arquivo bom", async (kind, message) => {
+    const user = userEvent.setup();
+    const bad = new File([kind === "grande" ? "a".repeat(1_000_001) : "a"], "bad.yaml");
+    if (kind === "ilegível") {
+      vi.spyOn(bad, "text").mockRejectedValue(new DOMException("", "NotReadableError"));
+    }
+    render(<ProfileImportForm />);
+    await user.type(textarea(), "identity: x");
+
+    await user.upload(fileInput(), bad);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(fileInput()).toHaveAccessibleDescription(message);
+    expect(textarea()).toHaveValue("identity: x");
+
+    await user.upload(fileInput(), new File(["name: Ana Exemplo"], "good.yaml"));
+    await waitFor(() => expect(textarea()).toHaveValue("name: Ana Exemplo"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("importar o texto que já estava tira o aviso do arquivo", async () => {
+    action.mockResolvedValue({ status: "ok" });
+    const user = userEvent.setup();
+    render(<ProfileImportForm />);
+    await user.type(textarea(), "identity: x");
+    await user.upload(fileInput(), new File(["a".repeat(1_000_001)], "big.yaml"));
+    await screen.findByRole("alert");
+
+    await user.click(button());
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Perfil importado."));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
