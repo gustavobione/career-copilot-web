@@ -8,9 +8,10 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   test: {
+    // The default pool loads Vitest twice when the cwd has a lowercase drive letter (c:\\...).
+    pool: 'vmForks',
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.spec.{ts,tsx}'],
-    passWithNoTests: true,
   },
 });

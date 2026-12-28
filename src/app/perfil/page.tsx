@@ -1,6 +1,26 @@
-import { ComingSoon } from "@/components/coming-soon";
+import { Suspense } from "react";
+import { ProfileContent } from "@/app/perfil/profile-content";
+import { ScreenHeader } from "@/components/screen-header";
+import { Skeleton } from "@/components/ui/skeleton";
 import { screens } from "@/lib/nav";
 
 export default function PerfilPage() {
-  return <ComingSoon screen={screens.perfil} />;
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-6 p-6">
+      <ScreenHeader screen={screens.perfil} />
+      <Suspense fallback={<ProfileSkeleton />}>
+        <ProfileContent />
+      </Suspense>
+    </div>
+  );
+}
+
+function ProfileSkeleton() {
+  return (
+    <div role="status" className="space-y-6">
+      <span className="sr-only">Carregando perfil…</span>
+      <Skeleton className="h-32 rounded-xl" />
+      <Skeleton className="h-80 rounded-xl" />
+    </div>
+  );
 }

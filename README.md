@@ -1,39 +1,50 @@
 # career-copilot · Web
 
-> Interface do career-copilot, um "olheiro" pessoal de vagas e freelas: encontra oportunidades, dá nota de aderência,
-> escolhe ou adapta o CV **sem inventar nada**, acompanha o funil e mostra o que estudar para conseguir mais vagas.
+[![CI](https://github.com/gustavobione/career-copilot-web/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gustavobione/career-copilot-web/actions/workflows/ci.yml)
 
-🚧 **Em construção** — hoje é a maquete navegável das telas. API: [career-copilot-api](https://github.com/gustavobione/career-copilot-api).
+Estas são as telas da ferramenta que estou construindo para organizar a minha busca por vagas e freelas.
+Hoje dá para importar e exportar o meu perfil profissional e abrir o CV em PDF. As outras telas ainda são uma maquete navegável, que mostra o que está planejado.
+
+API: [career-copilot-api](https://github.com/gustavobione/career-copilot-api)
 
 ## Telas
 
-| Tela | Para quê | Marco |
-|---|---|---|
-| Hoje | Follow-ups vencidos, melhores vagas novas, post da semana | M3 |
-| Radar | Oportunidades encontradas pelo olheiro, com nota | M2 · M5 |
-| Oportunidade | Nota, melhor CV, CV adaptado, carta/proposta para copiar, "Apliquei" | M2 · M4 |
-| Pipeline | Kanban de candidaturas (emprego) e propostas (freela) | M3 |
-| Dados | Funil, conversão por etapa, fonte e versão de CV | M6 |
-| Estudar | Skills que mais destravam vagas | M6 |
-| Posts | Rascunhos para o LinkedIn (publicação manual) | M7 |
-| Perfil · CVs | Perfil-mestre e PDFs do CV | M1 |
+| Tela | Para quê | Marco | Situação |
+|---|---|---|---|
+| Perfil | Resumo do perfil, com importação e exportação em YAML | M1 | Funciona |
+| CVs | Variantes do CV, em PDF e HTML | M1 | Funciona |
+| Hoje | Follow-ups vencidos, melhores vagas novas, post da semana | M3 | Maquete |
+| Radar | Vagas e freelas encontrados, com nota de aderência | M2 · M5 | Maquete |
+| Oportunidade | Nota, melhor CV, CV adaptado, carta ou proposta para copiar | M2 · M4 | Maquete |
+| Pipeline | Kanban de candidaturas e propostas de freela | M3 | Maquete |
+| Dados | Funil e conversão por etapa, fonte e versão de CV | M6 | Maquete |
+| Estudar | Skills que mais destravam vagas | M6 | Maquete |
+| Posts | Rascunhos para o LinkedIn, que eu publico à mão | M7 | Maquete |
 
-## Stack
+## Como rodar
 
-Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind 4 · shadcn/ui (Base UI) · Vitest + Testing Library ·
-cliente tipado da API com `openapi-typescript` + `openapi-fetch`.
-
-## Tema
-
-Modo claro, escuro ou do sistema, pelo botão no topo. Todas as cores ficam em `src/app/globals.css`, como variáveis da paleta do Tailwind.
-
-## Rodando local
+Precisa do Node 22.13+, 24 ou 26 e da [API](https://github.com/gustavobione/career-copilot-api#como-rodar) rodando.
 
 ```bash
 npm install
-npm run dev            # http://localhost:3000  (a API roda em 127.0.0.1:3001)
+npm run dev            # http://localhost:3000
 ```
 
-O Next.js lê o arquivo `.env` sozinho. Só ao clonar pela primeira vez é preciso criá-lo, a partir do `.env.example`.
+Não precisa de arquivo `.env`: a web procura a API em `http://127.0.0.1:3001`. Para apontar para outro endereço, copie o `.env.example` para `.env` e troque as URLs.
 
-Scripts: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run api:types` (com a API rodando).
+Verificações: `npm test`, `npm run lint`, `npm run typecheck` e `npm run build`.
+Quando a API muda, `npm run api:types` (com ela rodando) atualiza os tipos.
+
+## Stack
+
+Next.js 16 (App Router, Cache Components), TypeScript, Tailwind 4, shadcn/ui (Base UI), Vitest com Testing Library, `openapi-typescript` e `openapi-fetch`.
+
+## Tema
+
+Claro, escuro ou do sistema, pelo botão no topo. As cores ficam em `src/app/globals.css`, como variáveis da paleta do Tailwind.
+
+## Decisões
+
+- **Tipos gerados a partir da API.** O cliente usa o OpenAPI dela. Se uma rota muda e eu gero os tipos de novo, a checagem de tipos aponta o que quebrou.
+- **Erro explicado na própria tela.** Com a API desligada ou um YAML recusado, a tela diz o que aconteceu, sem cair em uma página de erro.
+- **Meus dados não saem do computador.** A web fala só com a API local, e `npm run dev` escuta apenas em `127.0.0.1`.
