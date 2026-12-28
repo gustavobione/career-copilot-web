@@ -61,6 +61,11 @@ function isErrorBody(body: unknown): body is components["schemas"]["ApiError"] {
   return (
     typeof error?.code === "string" &&
     typeof error.message === "string" &&
-    (error.issues === undefined || Array.isArray(error.issues))
+    (error.issues === undefined || (Array.isArray(error.issues) && error.issues.every(isIssue)))
   );
+}
+
+function isIssue(issue: unknown) {
+  const { path, message } = (issue ?? {}) as { path?: unknown; message?: unknown };
+  return typeof path === "string" && typeof message === "string";
 }

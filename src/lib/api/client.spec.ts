@@ -105,6 +105,12 @@ describe("cliente da API", () => {
     ["JSON nulo", "null"],
     ["corpo vazio", ""],
     ["issues que não é lista", { error: { code: "INTERNAL", message: "x", issues: "y" } }],
+    ["issue nula", { error: { code: "INTERNAL", message: "x", issues: [null] } }],
+    ["issue sem path", { error: { code: "INTERNAL", message: "x", issues: [{ message: "y" }] } }],
+    [
+      "issue com message que não é texto",
+      { error: { code: "INTERNAL", message: "x", issues: [{ path: "a", message: {} }] } },
+    ],
   ])("erro com %s → INTERNAL com o status real", async (_, body) => {
     respond(502, body);
     await expect(getProfile()).resolves.toEqual({
