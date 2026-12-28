@@ -68,6 +68,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ProfileDraftController_get"];
+        put: operations["ProfileDraftController_save"];
+        post: operations["ProfileDraftController_start"];
+        delete: operations["ProfileDraftController_discard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile-draft/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ProfileDraftController_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resumes/variants": {
         parameters: {
             query?: never;
@@ -110,6 +142,54 @@ export interface paths {
         get: operations["ResumeController_pdf"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/llm/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LlmController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cv-import/cvs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CvImportController_importCv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cv-import/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CvImportController_readPdf"];
         delete?: never;
         options?: never;
         head?: never;
@@ -254,10 +334,327 @@ export interface components {
                 sourceDocUrl?: string;
             }[];
         };
+        ProfileDraft: {
+            profile: {
+                identity: {
+                    name: string;
+                    location: string;
+                    email: string;
+                    phone: string;
+                    links: {
+                        label: string;
+                        url: string;
+                    }[];
+                };
+                targets: {
+                    roles: string[];
+                    contracts: ("CLT" | "PJ" | "ESTAGIO" | "FREELA")[];
+                    workModels: ("REMOTO" | "HIBRIDO" | "PRESENCIAL")[];
+                    cities: string[];
+                    salaryMin: number | null;
+                    salaryTarget: number | null;
+                };
+                experiences: {
+                    id: string;
+                    company: string;
+                    role: string;
+                    /** @enum {string} */
+                    contract: "" | "CLT" | "PJ" | "ESTAGIO" | "FREELA" | "SOCIO";
+                    start: string;
+                    end: string | null;
+                    context: string;
+                    translations: {
+                        en: {
+                            role: string;
+                            context: string;
+                        };
+                    };
+                    bullets: {
+                        id: string;
+                        text: string;
+                        translations: {
+                            en: {
+                                text: string;
+                            };
+                        };
+                        skills: string[];
+                    }[];
+                }[];
+                projects: {
+                    id: string;
+                    name: string;
+                    url: string;
+                    description: string;
+                    translations: {
+                        en: {
+                            description: string;
+                        };
+                    };
+                    bullets: {
+                        id: string;
+                        text: string;
+                        translations: {
+                            en: {
+                                text: string;
+                            };
+                        };
+                        skills: string[];
+                    }[];
+                }[];
+                skills: {
+                    name: string;
+                    translations: {
+                        en: {
+                            name: string;
+                        };
+                    };
+                    /** @enum {string} */
+                    category: "" | "FRONT" | "BACK" | "DATA" | "QA" | "INFRA" | "DESIGN" | "BUSINESS" | "OTHER";
+                    /** @enum {string} */
+                    level: "" | "BASICO" | "INTERMEDIARIO" | "AVANCADO";
+                    aliases: string[];
+                }[];
+                education: {
+                    id: string;
+                    institution: string;
+                    course: string;
+                    /** @enum {string} */
+                    kind: "" | "GRADUACAO" | "CURSO" | "EXTENSAO";
+                    start: string;
+                    end: string | null;
+                    /** @enum {string} */
+                    status: "" | "CONCLUIDO" | "EM_ANDAMENTO" | "TRANCADO";
+                    translations: {
+                        en: {
+                            course: string;
+                        };
+                    };
+                }[];
+                languages: {
+                    name: string;
+                    level: string;
+                    translations: {
+                        en: {
+                            name: string;
+                            level: string;
+                        };
+                    };
+                }[];
+                variants: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    lang: "" | "pt-BR" | "en";
+                    headline: string;
+                    summary: string;
+                    bulletIds: string[];
+                    skillNames: string[];
+                    sourceDocUrl: string;
+                }[];
+            };
+            notes: {
+                id: string;
+                itemId: string;
+                field: string;
+                message: string;
+            }[];
+            files: {
+                name: string;
+                /** @enum {string} */
+                lang: "pt-BR" | "en";
+                variantId: string;
+            }[];
+        };
+        ProfileDraftView: {
+            draft: {
+                profile: {
+                    identity: {
+                        name: string;
+                        location: string;
+                        email: string;
+                        phone: string;
+                        links: {
+                            label: string;
+                            url: string;
+                        }[];
+                    };
+                    targets: {
+                        roles: string[];
+                        contracts: ("CLT" | "PJ" | "ESTAGIO" | "FREELA")[];
+                        workModels: ("REMOTO" | "HIBRIDO" | "PRESENCIAL")[];
+                        cities: string[];
+                        salaryMin: number | null;
+                        salaryTarget: number | null;
+                    };
+                    experiences: {
+                        id: string;
+                        company: string;
+                        role: string;
+                        /** @enum {string} */
+                        contract: "" | "CLT" | "PJ" | "ESTAGIO" | "FREELA" | "SOCIO";
+                        start: string;
+                        end: string | null;
+                        context: string;
+                        translations: {
+                            en: {
+                                role: string;
+                                context: string;
+                            };
+                        };
+                        bullets: {
+                            id: string;
+                            text: string;
+                            translations: {
+                                en: {
+                                    text: string;
+                                };
+                            };
+                            skills: string[];
+                        }[];
+                    }[];
+                    projects: {
+                        id: string;
+                        name: string;
+                        url: string;
+                        description: string;
+                        translations: {
+                            en: {
+                                description: string;
+                            };
+                        };
+                        bullets: {
+                            id: string;
+                            text: string;
+                            translations: {
+                                en: {
+                                    text: string;
+                                };
+                            };
+                            skills: string[];
+                        }[];
+                    }[];
+                    skills: {
+                        name: string;
+                        translations: {
+                            en: {
+                                name: string;
+                            };
+                        };
+                        /** @enum {string} */
+                        category: "" | "FRONT" | "BACK" | "DATA" | "QA" | "INFRA" | "DESIGN" | "BUSINESS" | "OTHER";
+                        /** @enum {string} */
+                        level: "" | "BASICO" | "INTERMEDIARIO" | "AVANCADO";
+                        aliases: string[];
+                    }[];
+                    education: {
+                        id: string;
+                        institution: string;
+                        course: string;
+                        /** @enum {string} */
+                        kind: "" | "GRADUACAO" | "CURSO" | "EXTENSAO";
+                        start: string;
+                        end: string | null;
+                        /** @enum {string} */
+                        status: "" | "CONCLUIDO" | "EM_ANDAMENTO" | "TRANCADO";
+                        translations: {
+                            en: {
+                                course: string;
+                            };
+                        };
+                    }[];
+                    languages: {
+                        name: string;
+                        level: string;
+                        translations: {
+                            en: {
+                                name: string;
+                                level: string;
+                            };
+                        };
+                    }[];
+                    variants: {
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        lang: "" | "pt-BR" | "en";
+                        headline: string;
+                        summary: string;
+                        bulletIds: string[];
+                        skillNames: string[];
+                        sourceDocUrl: string;
+                    }[];
+                };
+                notes: {
+                    id: string;
+                    itemId: string;
+                    field: string;
+                    message: string;
+                }[];
+                files: {
+                    name: string;
+                    /** @enum {string} */
+                    lang: "pt-BR" | "en";
+                    variantId: string;
+                }[];
+            };
+            issues: {
+                path: string;
+                message: string;
+            }[];
+        };
+        LlmStatus: {
+            connected: boolean;
+            /** @enum {string} */
+            reason?: "NOT_INSTALLED" | "LOGGED_OUT" | "NOT_A_PLAN";
+            message: string;
+        };
+        CvText: {
+            /** @enum {string} */
+            lang: "pt-BR" | "en";
+            text: string;
+            hidden: {
+                placeholder: string;
+                value: string;
+                /** @enum {string} */
+                kind: "NOME" | "EMAIL" | "TELEFONE" | "DOCUMENTO" | "ENDERECO" | "LOCAL" | "LINK" | "OUTRO";
+            }[];
+            identity: {
+                name: string;
+                location: string;
+                email: string;
+                phone: string;
+                links: {
+                    label: string;
+                    url: string;
+                }[];
+            };
+        };
+        CvImport: {
+            fileName: string;
+            /** @enum {string} */
+            lang: "pt-BR" | "en";
+            text: string;
+            hidden: {
+                placeholder: string;
+                value: string;
+                /** @enum {string} */
+                kind: "NOME" | "EMAIL" | "TELEFONE" | "DOCUMENTO" | "ENDERECO" | "LOCAL" | "LINK" | "OUTRO";
+            }[];
+            identity: {
+                name: string;
+                location: string;
+                email: string;
+                phone: string;
+                links: {
+                    label: string;
+                    url: string;
+                }[];
+            };
+        };
         ApiError: {
             error: {
                 /** @enum {string} */
-                code: "VALIDATION_ERROR" | "YAML_PARSE_ERROR" | "NOT_FOUND" | "TRANSLATION_MISSING" | "INTERNAL";
+                code: "VALIDATION_ERROR" | "YAML_PARSE_ERROR" | "NOT_FOUND" | "TRANSLATION_MISSING" | "LLM_UNAVAILABLE" | "LLM_LIMIT" | "LLM_FAILED" | "PDF_UNREADABLE" | "CANCELED" | "INTERNAL";
                 message: string;
                 issues?: {
                     path: string;
@@ -449,6 +846,209 @@ export interface operations {
             };
         };
     };
+    ProfileDraftController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDraftView"];
+                };
+            };
+            /** @description Nenhum rascunho em andamento. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Erro inesperado. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ProfileDraftController_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileDraft"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDraftView"];
+                };
+            };
+            /** @description Rascunho inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Erro inesperado. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ProfileDraftController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    from: "EMPTY" | "PROFILE";
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDraftView"];
+                };
+            };
+            /** @description Corpo da requisição inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Nenhum perfil cadastrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Erro inesperado. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ProfileDraftController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erro inesperado. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ProfileDraftController_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description O rascunho ainda tem pendências. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Nenhum rascunho em andamento. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Erro inesperado. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     ResumeController_listVariants: {
         parameters: {
             query?: never;
@@ -559,6 +1159,170 @@ export interface operations {
                 };
             };
             /** @description Falta tradução no perfil para o idioma da variante. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Erro inesperado. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    LlmController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmStatus"];
+                };
+            };
+            /** @description Erro inesperado. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    CvImportController_importCv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvImport"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDraftView"];
+                };
+            };
+            /** @description Corpo da requisição inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description O limite do plano do Claude acabou. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description O Claude não devolveu uma resposta que desse para usar. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description O Claude Code não está instalado ou conectado pelo plano. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description O Claude demorou demais. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Erro inesperado. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    CvImportController_readPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvText"];
+                };
+            };
+            /** @description PDF com mais de 5 MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description O corpo não é `application/pdf`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description O arquivo não é um PDF, tem senha ou não tem texto. */
             422: {
                 headers: {
                     [name: string]: unknown;
