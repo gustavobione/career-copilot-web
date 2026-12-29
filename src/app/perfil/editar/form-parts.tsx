@@ -1,5 +1,6 @@
 // The parts of the form that follow the state, so that the rest of it does not have to.
 import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { describeIssue } from "@/app/perfil/editar/describe-issue";
 import { useEditor, useSlice } from "@/components/profile-editor/editor-store";
@@ -12,6 +13,16 @@ export function covers(field: HTMLElement, path: string) {
 }
 
 export const fieldsIn = (form: HTMLElement) => [...form.querySelectorAll<HTMLElement>("[data-path]")];
+
+/** Puts a field on the screen: the filter that hides it off, the blocks around it open. */
+export function reveal(form: HTMLElement, field: HTMLElement) {
+  if (field.closest("[hidden]")) {
+    flushSync(() => form.querySelector<HTMLInputElement>("input[data-filter]:checked")?.click());
+  }
+  for (let node = field.closest("details"); node; node = node.parentElement?.closest("details") ?? null) {
+    node.open = true;
+  }
+}
 
 /** The pending things that have no field on the screen, written out. */
 export function Unlisted({ ref }: { ref: Ref<HTMLUListElement> }) {

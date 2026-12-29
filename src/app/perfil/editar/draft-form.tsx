@@ -1,12 +1,13 @@
 import { useRef } from "react";
 import { EditorHeader } from "@/app/perfil/editar/editor-header";
-import { covers, fieldsIn, GoneNotice, Lock, Unlisted } from "@/app/perfil/editar/form-parts";
+import { covers, fieldsIn, GoneNotice, Lock, reveal, Unlisted } from "@/app/perfil/editar/form-parts";
 import type { EditorSession } from "@/app/perfil/editar/use-editor-session";
 import { EducationSection } from "@/components/profile-editor/education-section";
 import { ExperiencesSection } from "@/components/profile-editor/experiences-section";
 import { IdentitySection } from "@/components/profile-editor/identity-section";
 import { LanguagesSection } from "@/components/profile-editor/languages-section";
 import { ProjectsSection } from "@/components/profile-editor/projects-section";
+import { SkillsSection } from "@/components/profile-editor/skills-section";
 import { TargetsSection } from "@/components/profile-editor/targets-section";
 
 // One element for good: the form rendering again does not render the sections.
@@ -17,6 +18,7 @@ const SECTIONS = (
     <TargetsSection />
     <ExperiencesSection />
     <ProjectsSection />
+    <SkillsSection />
     <EducationSection />
     <LanguagesSection />
   </>
@@ -32,6 +34,7 @@ export function DraftForm({ session }: { session: EditorSession }) {
     const { issues } = session.store.get();
     const field = fieldsIn(form.current!).find((element) => issues.some((issue) => covers(element, issue.path)));
     const target = field ?? unlisted.current;
+    if (field) reveal(form.current!, field);
     target?.focus();
     target?.scrollIntoView?.({ block: "center" });
   }
