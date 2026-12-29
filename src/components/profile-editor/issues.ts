@@ -29,16 +29,28 @@ export function adjustIssues(issues: Issue[], action: DraftAction): Issue[] {
 }
 
 function without(issues: Issue[], path: string) {
-  return issues.filter((issue) => issue.path !== path && !issue.path.startsWith(`${path}.`));
+  return unchanged(
+    issues,
+    issues.filter((issue) => issue.path !== path && !issue.path.startsWith(`${path}.`)),
+  );
 }
 
 /** `to` gives each position of the list its new one, or `null` when it is gone. */
 function reindex(issues: Issue[], list: ListPath, to: (index: number) => number | null) {
   const prefix = `${list.join(".")}.`;
-  return issues.flatMap((issue) => {
+  const next = issues.flatMap((issue) => {
     if (!issue.path.startsWith(prefix)) return [issue];
     const [index, ...rest] = issue.path.slice(prefix.length).split(".");
     const position = to(Number(index));
-    return position === null ? [] : [{ ...issue, path: `${prefix}${[position, ...rest].join(".")}` }];
+    if (position === null) return [];
+    const path = `${prefix}${[position, ...rest].join(".")}`;
+    return [path === issue.path ? issue : { ...issue, path }];
   });
+  return unchanged(issues, next);
+}
+
+/** The list it was when every item is the same, so that nothing renders again for it. */
+function unchanged(before: Issue[], after: Issue[]) {
+  const same = before.length === after.length && after.every((issue, i) => issue === before[i]);
+  return same ? before : after;
 }

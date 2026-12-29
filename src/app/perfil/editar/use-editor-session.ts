@@ -56,7 +56,7 @@ export function useEditorSession(page: EditorPage) {
         const { data } = result;
         // Another draft than the one last heard of: imported or edited somewhere else.
         if (!draft || phase !== "ready" || !store.isServerDraft(data.draft)) store.load(data);
-        else if (!unsaved) store.patch({ issues: data.issues });
+        else if (!unsaved) store.refresh(data.issues);
       } else if (result?.kind === "error" && result.error.code === "NOT_FOUND") {
         setFailure(null);
         // Never drops what was typed without saying so.

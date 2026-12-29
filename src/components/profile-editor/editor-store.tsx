@@ -36,6 +36,10 @@ export function createEditorStore(view: ProfileDraftView | null) {
     listeners.forEach((listener) => listener());
   }
 
+  /** The server answers with new lists even when they say the same. */
+  const kept = (next: Issue[]) =>
+    JSON.stringify(next) === JSON.stringify(state.issues) ? state.issues : next;
+
   return {
     get: () => state,
     subscribe(listener: () => void) {
@@ -59,10 +63,14 @@ export function createEditorStore(view: ProfileDraftView | null) {
       log = log.filter((entry) => entry.revision > revision);
       patch({
         savedRevision: revision,
-        issues: log.reduce((issues, { action }) => adjustIssues(issues, action), answer.issues),
+        issues: kept(log.reduce((issues, { action }) => adjustIssues(issues, action), answer.issues)),
         save: state.revision === revision ? "saved" : "saving",
         saveError: "",
       });
+    },
+    /** A new read of the same draft: only what is pending may differ. */
+    refresh(issues: Issue[]) {
+      patch({ issues: kept(issues) });
     },
     /** Starts over with what the server has. */
     load(next: ProfileDraftView | null) {

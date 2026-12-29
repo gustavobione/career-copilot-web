@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { DiscardDialog } from "@/app/perfil/editar/discard-dialog";
 import type { EditorSession } from "@/app/perfil/editar/use-editor-session";
 import { useSlice } from "@/components/profile-editor/editor-store";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 const SAVE_STATES = {
@@ -37,7 +38,7 @@ export function EditorHeader({
   }
 
   return (
-    <div className="sticky top-0 z-10 -mx-6 space-y-2 border-b bg-background px-6 py-3">
+    <div data-header className="sticky top-0 z-10 -mx-6 space-y-2 border-b bg-background px-6 py-3">
       <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
         {/* Always rendered, so that screen readers announce each change. */}
         <p
@@ -74,6 +75,11 @@ export function EditorHeader({
         </Button>
         <DiscardDialog onDiscard={session.discard} disabled={busy} />
       </div>
+      {session.actionError && (
+        <Alert variant="destructive">
+          <AlertDescription className="wrap-anywhere">{session.actionError}</AlertDescription>
+        </Alert>
+      )}
     </div>
   );
 }

@@ -39,6 +39,14 @@ describe("adjustIssues", () => {
     ]);
   });
 
+  it.each([
+    { type: "set", path: ["identity", "phone"], value: "0" },
+    { type: "remove", list: ["languages"], index: 0 },
+    { type: "move", list: ["languages"], index: 0, by: 1 },
+  ] as const)("sem nada a mudar (%o), devolve a mesma lista", (action) => {
+    expect(adjustIssues(issues, { ...action } as never)).toBe(issues);
+  });
+
   it("renameSkill tira a do nome; add e dismissNote não mexem", () => {
     const skills = [{ path: "skills.0.name", message: "Preencha este campo." }];
     expect(adjustIssues(skills, { type: "renameSkill", index: 0, name: "Git" })).toEqual([]);
