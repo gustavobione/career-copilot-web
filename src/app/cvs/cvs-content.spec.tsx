@@ -39,7 +39,7 @@ describe("CvsContent", () => {
   it("lista vazia mostra a mensagem e o link para /perfil", async () => {
     await renderContent({ ok: true, data: [] });
     expect(
-      screen.getByText("Nenhuma variante. Adicione variantes no YAML do perfil."),
+      screen.getByText("Nenhuma versão de CV ainda. Crie uma ao editar o perfil ou importe um CV em PDF."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ir para o Perfil" })).toHaveAttribute(
       "href",

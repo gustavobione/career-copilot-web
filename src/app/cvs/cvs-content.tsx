@@ -26,7 +26,7 @@ export async function CvsContent() {
       <Card>
         <CardHeader>
           <CardDescription>
-            Nenhuma variante. Adicione variantes no YAML do perfil.
+            Nenhuma versão de CV ainda. Crie uma ao editar o perfil ou importe um CV em PDF.
           </CardDescription>
         </CardHeader>
         <CardContent>
