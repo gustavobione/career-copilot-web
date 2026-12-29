@@ -44,7 +44,7 @@ export function AttentionDetails({
       <summary className="cursor-pointer rounded-lg px-3 py-2 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         {label}
       </summary>
-      <div className="space-y-3 px-3 pb-3">{children}</div>
+      <div className="space-y-3 px-3 pt-4 pb-3">{children}</div>
     </details>
   );
 }

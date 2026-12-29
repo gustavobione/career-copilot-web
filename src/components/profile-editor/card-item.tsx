@@ -42,7 +42,7 @@ export function CardItem({
       className="rounded-lg ring-1 ring-foreground/10"
     >
       <CardSummary {...card} />
-      <div className="space-y-3 px-3 pb-3">{children}</div>
+      <div className="space-y-3 px-3 pt-4 pb-3">{children}</div>
     </details>
   );
 }

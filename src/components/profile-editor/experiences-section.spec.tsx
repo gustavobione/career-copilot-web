@@ -175,3 +175,12 @@ describe("cartões de experiência", () => {
     expect(card(0).getByRole("button", { name: "Adicionar item" })).not.toHaveAttribute("aria-invalid");
   });
 });
+
+describe("espaço dos blocos abertos", () => {
+  it("o conteúdo fica afastado do título como o das seções", () => {
+    renderEditor(<ExperiencesSection />);
+    for (const summary of document.querySelectorAll("details > summary")) {
+      expect(summary.nextElementSibling).toHaveClass("pt-4");
+    }
+  });
+});
