@@ -1,8 +1,9 @@
 import { newId } from "@/components/profile-editor/draft-state";
 import { useEditor, useSlice } from "@/components/profile-editor/editor-store";
 import { EnglishLabel } from "@/components/profile-editor/english-label";
-import { Field, MonthField, SelectField } from "@/components/profile-editor/field";
+import { Field, SelectField } from "@/components/profile-editor/field";
 import { EDUCATION_KINDS, EDUCATION_STATUSES } from "@/components/profile-editor/labels";
+import { MonthField } from "@/components/profile-editor/month-field";
 import { Item, Section, useRemoval } from "@/components/profile-editor/section";
 import { Button } from "@/components/ui/button";
 
@@ -56,7 +57,7 @@ export function EducationSection() {
               </Button>
             </Item>
           ))}
-        <Button data-add variant="outline" onClick={add}>
+        <Button data-add={LIST.join(".")} variant="outline" onClick={add}>
           Adicionar formação
         </Button>
       </div>

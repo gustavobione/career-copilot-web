@@ -12,11 +12,24 @@ export function useValue<T>(path: Path) {
   return [value, (next: T) => store.dispatch({ type: "set", path, value: next })] as const;
 }
 
+/** A list is one field: what is about one of its positions is about it. */
+function belongs(path: string, field: string, list: boolean) {
+  return path === field || (list && path.startsWith(`${field}.`));
+}
+
+/** What the server says is pending in a field, as one text. */
+function issueAt({ issues }: EditorState, path: string, list: boolean) {
+  const own = issues.filter((issue) => belongs(issue.path, path, list));
+  return [...new Set(own.map((issue) => issue.message))].join(" ");
+}
+
 /** The notes of a path, as text so that the slice only changes when they do. */
-function notesAt({ draft }: EditorState, path: Path) {
+function notesAt({ draft }: EditorState, path: Path, list: boolean) {
   const target = draft && noteTarget(draft, path);
   const notes = target
-    ? draft.notes.filter((note) => note.itemId === target.itemId && note.field === target.field)
+    ? draft.notes.filter(
+        (note) => note.itemId === target.itemId && belongs(note.field, target.field, list),
+      )
     : [];
   return JSON.stringify(notes.map(({ id, message }) => [id, message]));
 }
@@ -25,9 +38,10 @@ export type ControlProps = {
   id: string;
   /** Ties the control to the issues of the server, to jump to it. */
   "data-path": string;
+  /** The field holds a list, and answers for its positions too. */
+  "data-list": true | undefined;
   "aria-invalid": true | undefined;
   "aria-describedby": string | undefined;
-  className: string;
 };
 
 /** A label, the control, what is pending in it and the notes to check. */
@@ -35,21 +49,26 @@ export function FieldFrame({
   path,
   label,
   message,
+  hint,
+  list = false,
   children,
 }: {
   path: Path;
-  label: ReactNode;
+  label?: ReactNode;
   /** Said instead of the server's issue. */
   message?: string;
+  /** How to fill it in. */
+  hint?: string;
+  list?: boolean;
   children: (control: ControlProps) => ReactNode;
 }) {
   const { store, idPrefix } = useEditor();
   const key = path.join(".");
   const id = `${idPrefix}-${key}`;
-  const issue = useSlice((state) => state.issues.find((other) => other.path === key)?.message);
-  const notes: [string, string][] = JSON.parse(useSlice((state) => notesAt(state, path)));
+  const issue = useSlice((state) => issueAt(state, key, list));
+  const notes: [string, string][] = JSON.parse(useSlice((state) => notesAt(state, path, list)));
   const error = message || issue;
-  const describedBy = [error && `${id}-error`, ...notes.map(([note]) => `${id}-${note}`)]
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`, ...notes.map(([note]) => `${id}-${note}`)]
     .filter(Boolean)
     .join(" ");
 
@@ -63,11 +82,15 @@ export function FieldFrame({
       {children({
         id,
         "data-path": key,
+        "data-list": list || undefined,
         "aria-invalid": error ? true : undefined,
         "aria-describedby": describedBy || undefined,
-        // Below the fixed bar, when the focus scrolls to it.
-        className: "scroll-mt-40",
       })}
+      {hint && (
+        <p id={`${id}-hint`} className="text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} className="text-destructive">
           {error}
@@ -126,10 +149,10 @@ export function SelectField({
   const [value, set] = useValue<string>(path);
   return (
     <FieldFrame path={path} label={label}>
-      {({ className, ...control }) => (
+      {(control) => (
         <NativeSelect
           {...control}
-          className={`w-full ${className}`}
+          className="w-full"
           value={value ?? ""}
           onChange={(event) => set(event.target.value)}
         >
@@ -140,45 +163,6 @@ export function SelectField({
             </NativeSelectOption>
           ))}
         </NativeSelect>
-      )}
-    </FieldFrame>
-  );
-}
-
-/** An "AAAA-MM" date; with `openLabel`, a box for the `null` of "no end". */
-export function MonthField({ path, label, openLabel }: { path: Path; label: string; openLabel?: string }) {
-  const [value, set] = useValue<string | null>(path);
-  const open = value === null;
-  const yearOnly = /^\d{4}$/.test(value ?? "");
-  return (
-    <FieldFrame
-      path={path}
-      label={label}
-      message={yearOnly ? `O CV só traz o ano (${value}). Escolha o mês.` : undefined}
-    >
-      {(control) => (
-        <>
-          <Input
-            // With the box checked, what is pending is the box: this cannot take the focus.
-            {...(open ? { "aria-label": label } : control)}
-            type="month"
-            value={open || yearOnly ? "" : (value ?? "")}
-            disabled={open}
-            onChange={(event) => set(event.target.value)}
-          />
-          {openLabel && (
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                {...(open ? { ...control, id: undefined } : {})}
-                className="size-4 scroll-mt-40 accent-primary"
-                checked={open}
-                onChange={(event) => set(event.target.checked ? null : "")}
-              />
-              {openLabel}
-            </label>
-          )}
-        </>
       )}
     </FieldFrame>
   );
