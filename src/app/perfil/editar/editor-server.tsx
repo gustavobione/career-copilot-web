@@ -10,6 +10,7 @@ import { view } from "@/components/profile-editor/test-data";
 import {
   discardDraft,
   getDraft,
+  getProfile,
   publishDraft,
   saveDraft,
   startDraft,
@@ -24,6 +25,7 @@ export const save = vi.mocked(saveDraft);
 export const start = vi.mocked(startDraft);
 export const discard = vi.mocked(discardDraft);
 export const publish = vi.mocked(publishDraft);
+export const readProfile = vi.mocked(getProfile);
 export const changed = vi.mocked(profileChangedAction);
 
 /** The server's draft, as the mocks keep it. */
@@ -70,6 +72,8 @@ export function serve() {
     server.draft = null;
     return { ok: true, data: {} as Profile };
   });
+  // No profile yet: publishing does not ask first.
+  readProfile.mockResolvedValue(failure("NOT_FOUND", "Nenhum perfil cadastrado.", 404));
   changed.mockResolvedValue();
 }
 

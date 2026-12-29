@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   button,
+  changed,
   failure,
   name,
   read,
@@ -17,6 +18,7 @@ import { sampleDraft, view } from "@/components/profile-editor/test-data";
 
 vi.mock("@/lib/api/browser", () => ({
   getDraft: vi.fn(),
+  getProfile: vi.fn(),
   saveDraft: vi.fn(),
   startDraft: vi.fn(),
   discardDraft: vi.fn(),
@@ -45,6 +47,8 @@ describe("sem rascunho", () => {
     expect(start).toHaveBeenCalledExactlyOnceWith("PROFILE");
     expect(name()).toHaveValue("Ana Exemplo");
     expect(name()).toHaveFocus();
+    // The Perfil screen, kept alive, has to show that there is a review now.
+    expect(changed).toHaveBeenCalledOnce();
   });
 
   it("sem perfil, só importar", async () => {

@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { profileChangedAction } from "@/app/perfil/actions";
+import { openProfileDraft } from "@/app/perfil/open-draft";
 import { createEditorStore, useStoreSlice } from "@/components/profile-editor/editor-store";
 import { useAutosave } from "@/components/profile-editor/use-autosave";
 import {
   discardDraft,
   getDraft,
+  getProfile,
   publishDraft,
-  startDraft,
   type ProfileDraftView,
 } from "@/lib/api/browser";
 import { reason, UNEXPECTED, type Failure } from "@/lib/api/failure";
@@ -34,6 +35,8 @@ export function useEditorSession(page: EditorPage) {
   const [failure, setFailure] = useState(page.failure);
   const [actionError, setActionError] = useState("");
   const [published, setPublished] = useState(false);
+  /** The question before writing over a profile; `readable`: it can be downloaded. */
+  const [overwrite, setOverwrite] = useState<{ readable: boolean } | null>(null);
   const visible = useRef(false);
 
   const hasDraft = useStoreSlice(store, (state) => state.draft !== null);
@@ -82,6 +85,7 @@ export function useEditorSession(page: EditorPage) {
     return () => {
       // An old failure must not be there when the screen shows again.
       setActionError("");
+      setOverwrite(null);
       store.patch({ notice: "" });
       hidden = true;
       visible.current = false;
@@ -108,35 +112,64 @@ export function useEditorSession(page: EditorPage) {
 
   async function start() {
     setActionError("");
-    // One may have been started somewhere else: starting would erase it.
-    const current = await getDraft().catch(() => null);
-    if (current?.ok) return open(current.data, ALREADY);
-    if (!(current?.kind === "error" && current.error.code === "NOT_FOUND")) {
-      setActionError(current ? reason(current) : UNEXPECTED);
-      return;
-    }
-    const result = await startDraft("PROFILE").catch(() => null);
-    if (result?.ok) open(result.data);
-    else setActionError(result ? reason(result) : UNEXPECTED);
+    const opened = await openProfileDraft();
+    if (!opened.ok) return setActionError(opened.message);
+    open(opened.view, opened.existed ? ALREADY : "");
+    // The Perfil screen, kept alive, has to show the review.
+    void profileChangedAction().catch(() => {});
   }
 
-  /** Returns `false` when something is still pending in the draft. */
-  async function publish() {
-    if (store.get().phase !== "ready") return true;
+  // Rendered at once: a disabled field cannot take the focus.
+  const reopen = () => flushSync(() => store.patch({ phase: "ready" }));
+
+  /**
+   * Locks the fields and saves what is left. "stopped": the save failed or the review is not
+   * open any more; "missing": something is still pending, and the fields are open again.
+   */
+  async function settle() {
     setActionError("");
     store.patch({ phase: "publishing" });
     const saved = await autosave.flush();
-    // Rendered at once: a disabled field cannot take the focus.
-    const reopen = () => flushSync(() => store.patch({ phase: "ready" }));
     if (!saved || store.get().phase !== "publishing") {
       if (store.get().phase === "publishing") reopen();
-      return true;
+      return "stopped";
     }
-    if (store.get().issues.length > 0) {
-      reopen();
-      return false;
-    }
+    if (store.get().issues.length === 0) return "ready";
+    reopen();
+    return "missing";
+  }
 
+  /**
+   * Publishes, asking first if there is a profile to be written over. Returns `false` when
+   * something is still pending in the draft.
+   */
+  async function publish() {
+    if (store.get().phase !== "ready") return true;
+    const settled = await settle();
+    if (settled !== "ready") return settled === "stopped";
+
+    // Read now: the page may be older than the profile.
+    const profile = await getProfile().catch(() => null);
+    if (store.get().phase !== "publishing") return true;
+    if (profile?.ok === false && profile.kind === "error" && profile.error.code === "NOT_FOUND") {
+      return send();
+    }
+    reopen();
+    // Not knowing is not "there is none": it asks too.
+    if (visible.current) setOverwrite({ readable: profile?.ok === true });
+    return true;
+  }
+
+  /** The answer to the question was yes. Returns as `publish` does. */
+  async function confirmPublish() {
+    setOverwrite(null);
+    if (store.get().phase !== "ready") return true;
+    const settled = await settle();
+    if (settled !== "ready") return settled === "stopped";
+    return send();
+  }
+
+  async function send() {
     const result = await publishDraft(store.version()).catch(() => null);
     if (result?.ok) {
       setPublished(true);
@@ -202,6 +235,9 @@ export function useEditorSession(page: EditorPage) {
     hasProfile: published || page.hasProfile,
     start,
     publish,
+    confirmPublish,
+    overwrite,
+    cancelPublish: () => setOverwrite(null),
     discard,
     keepMine,
   };

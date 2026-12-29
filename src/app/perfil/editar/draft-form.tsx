@@ -42,13 +42,19 @@ export function DraftForm({ session }: { session: EditorSession }) {
     target?.scrollIntoView?.({ block: "center" });
   }
 
-  async function publish() {
-    if (!(await session.publish())) goToMissing();
+  /** Publishing, or confirming it, stops at what is still pending. */
+  async function publish(how = session.publish) {
+    if (!(await how())) goToMissing();
   }
 
   return (
     <div ref={form} className="space-y-4">
-      <EditorHeader session={session} onMissing={goToMissing} onPublish={publish} />
+      <EditorHeader
+        session={session}
+        onMissing={goToMissing}
+        onPublish={() => publish()}
+        onConfirm={() => publish(session.confirmPublish)}
+      />
       <GoneNotice />
       <Unlisted ref={unlisted} />
       <Lock>{SECTIONS}</Lock>

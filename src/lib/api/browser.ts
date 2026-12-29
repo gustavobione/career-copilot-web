@@ -59,6 +59,10 @@ export function removeHiddenTerm(id: number, signal?: AbortSignal): Promise<ApiR
   return result(api.DELETE("/hidden-terms/{id}", { signal, params: { path: { id } } }));
 }
 
+export function getProfile(signal?: AbortSignal): Promise<ApiResult<Profile>> {
+  return result(api.GET("/profile", { signal }));
+}
+
 export function getDraft(signal?: AbortSignal): Promise<ApiResult<ProfileDraftView>> {
   return result(api.GET("/profile-draft", { signal }));
 }

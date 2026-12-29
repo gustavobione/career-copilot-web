@@ -7,6 +7,7 @@ import type { ProfileDraft } from "@/lib/api/browser";
 
 vi.mock("@/lib/api/browser", () => ({
   getDraft: vi.fn(),
+  getProfile: vi.fn(),
   saveDraft: vi.fn(),
   startDraft: vi.fn(),
   discardDraft: vi.fn(),

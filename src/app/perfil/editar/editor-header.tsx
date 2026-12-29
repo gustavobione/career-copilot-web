@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { DiscardDialog } from "@/app/perfil/editar/discard-dialog";
+import { OverwriteDialog } from "@/app/perfil/editar/overwrite-dialog";
 import type { EditorSession } from "@/app/perfil/editar/use-editor-session";
 import { useEditor, useSlice } from "@/components/profile-editor/editor-store";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,10 +19,12 @@ export function EditorHeader({
   session,
   onMissing,
   onPublish,
+  onConfirm,
 }: {
   session: EditorSession;
   onMissing: () => void;
   onPublish: () => void;
+  onConfirm: () => void;
 }) {
   const save = useSlice((state) => state.save);
   const saveError = useSlice((state) => state.saveError);
@@ -32,6 +35,7 @@ export function EditorHeader({
   const busy = phase !== "ready";
   const conflict = phase === "conflict";
   const state = useRef<HTMLParagraphElement>(null);
+  const publishButton = useRef<HTMLButtonElement>(null);
   if (phase === "gone") return null;
 
   function retry() {
@@ -84,6 +88,7 @@ export function EditorHeader({
             </Button>
           )}
           <Button
+            ref={publishButton}
             onClick={onPublish}
             disabled={busy}
             focusableWhenDisabled
@@ -92,6 +97,12 @@ export function EditorHeader({
             Salvar perfil
           </Button>
           <DiscardDialog onDiscard={session.discard} disabled={busy} />
+          <OverwriteDialog
+            question={session.overwrite}
+            onCancel={session.cancelPublish}
+            onConfirm={onConfirm}
+            finalFocus={publishButton}
+          />
         </div>
       )}
       {session.actionError && (
