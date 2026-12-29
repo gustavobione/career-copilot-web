@@ -1,7 +1,7 @@
 // "Faltam N campos" reaching what is inside closed cards, blocks and a filtered list.
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { button, serve, server, setup } from "@/app/perfil/editar/editor-server";
+import { button, saved, serve, server, setup } from "@/app/perfil/editar/editor-server";
 import { sampleDraft, view } from "@/components/profile-editor/test-data";
 
 vi.mock("@/lib/api/browser", () => ({
@@ -81,4 +81,13 @@ describe("o salto até a pendência", () => {
     expect(field).toHaveFocus();
     expect(reachable(field)).toBe(true);
   });
+});
+
+it("o texto editado num item é salvo no rascunho do servidor", async () => {
+  const { user } = await setup();
+  const box = document.querySelector<HTMLTextAreaElement>('[data-path="experiences.0.bullets.0.text"]')!;
+  await user.clear(box);
+  await user.type(box, "Texto novo");
+  await saved();
+  expect(server.draft!.draft.profile.experiences[0].bullets[0].text).toBe("Texto novo");
 });
