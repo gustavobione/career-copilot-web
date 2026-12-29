@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { profileChangedAction } from "@/app/perfil/actions";
 import { reason, UNEXPECTED, type Failure } from "@/lib/api/failure";
 import { isConnected, useClaudeStatus } from "@/app/perfil/importar/use-claude-status";
 import { textError, useCvFiles, type ReadFile } from "@/app/perfil/importar/use-cv-files";
@@ -98,6 +99,7 @@ export function useCvImport(page: PageDraft) {
         const current = await getDraft(signal);
         if (current.ok) {
           draft.found();
+          tellPerfil();
           backToChoose(FOUND);
           return false;
         }
@@ -120,6 +122,7 @@ export function useCvImport(page: PageDraft) {
       return false;
     }
     draft.started();
+    tellPerfil();
     return true;
   }
 
@@ -281,6 +284,11 @@ export function useCvImport(page: PageDraft) {
 }
 
 export type CvImportState = ReturnType<typeof useCvImport>;
+
+/** The Perfil screen, kept alive, has to show the review. Nothing here waits for it. */
+function tellPerfil() {
+  void profileChangedAction().catch(() => {});
+}
 
 /** These would fail for every other file too; the rest is about this file only. */
 function stopFor(failure: Failure): Stop | null {

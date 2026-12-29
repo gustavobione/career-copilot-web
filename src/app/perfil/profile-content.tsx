@@ -1,22 +1,34 @@
+import { EditProfileButton } from "@/app/perfil/edit-profile-button";
+import { ImportCvsLink } from "@/app/perfil/import-cvs-link";
+import { ReviewNotice, ReviewUnread } from "@/app/perfil/review-notice";
+import { YamlImport } from "@/app/perfil/yaml-import";
 import { ApiOffline } from "@/components/api-offline";
-import { ProfileImportForm } from "@/components/profile-import-form";
 import { ProfileSummary } from "@/components/profile-summary";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getProfile } from "@/lib/api/client";
+import { getProfile, getProfileDraft } from "@/lib/api/client";
 
 export async function ProfileContent() {
-  const result = await getProfile();
-  if (!result.ok && result.kind === "offline") return <ApiOffline />;
+  const [profile, draft] = await Promise.all([getProfile(), getProfileDraft()]);
+  if (!profile.ok && profile.kind === "offline") return <ApiOffline />;
 
-  const missing = !result.ok && result.error.code === "NOT_FOUND";
+  const missing = !profile.ok && profile.error.code === "NOT_FOUND";
+  const noDraft = !draft.ok && draft.kind === "error" && draft.error.code === "NOT_FOUND";
+  // With a review open, "Continuar" is the main button and the others step back.
+  const main = !draft.ok;
 
-  // The import card must stay second in every state: React then keeps the form's state
-  // (the success message) when the first import turns "no profile" into a summary.
+  // Each of these keeps its place in every state: React then keeps the YAML form, and its
+  // success message, when the first import turns "no profile" into a summary.
   return (
     <div className="space-y-6">
-      {result.ok ? (
-        <ProfileSummary profile={result.data} />
+      {draft.ok && <ReviewNotice />}
+      {!draft.ok && !noDraft && <ReviewUnread />}
+      {profile.ok ? (
+        <ProfileSummary profile={profile.data}>
+          {/* It would lead where "Continuar" does. */}
+          {!draft.ok && <EditProfileButton />}
+          <ImportCvsLink />
+        </ProfileSummary>
       ) : missing ? (
         <Card>
           <CardHeader>
@@ -24,29 +36,26 @@ export async function ProfileContent() {
               <h2>Nenhum perfil ainda</h2>
             </CardTitle>
             <CardDescription>
-              Importe um arquivo YAML para começar. Há um exemplo em{" "}
-              <code className="font-mono wrap-anywhere">examples/profile.example.yaml</code>, no
-              career-copilot-api.
+              {draft.ok
+                ? "O perfil é criado quando você salva a revisão."
+                : "Envie os seus CVs em PDF: o Claude organiza e você confere antes de salvar."}
             </CardDescription>
           </CardHeader>
+          <CardContent>
+            <ImportCvsLink main={main} />
+          </CardContent>
         </Card>
       ) : (
-        <Alert variant="destructive">
-          <AlertDescription className="wrap-anywhere">
-            Não foi possível carregar o perfil. {result.error.message}
-          </AlertDescription>
-        </Alert>
+        <div className="space-y-4">
+          <Alert variant="destructive">
+            <AlertDescription className="wrap-anywhere">
+              Não foi possível carregar o perfil. {profile.error.message}
+            </AlertDescription>
+          </Alert>
+          <ImportCvsLink main={main} />
+        </div>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Importar YAML</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ProfileImportForm replaces={!missing} />
-        </CardContent>
-      </Card>
+      <YamlImport replaces={!missing} />
     </div>
   );
 }

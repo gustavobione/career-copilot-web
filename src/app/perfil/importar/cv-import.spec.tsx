@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { profileChangedAction } from "@/app/perfil/actions";
 import { CvImport } from "@/app/perfil/importar/cv-import";
 import {
   getLlmStatus,
@@ -25,9 +26,11 @@ vi.mock("@/lib/api/browser", () => ({
   startDraft: vi.fn(),
   getDraft: vi.fn(),
 }));
+vi.mock("@/app/perfil/actions", () => ({ profileChangedAction: vi.fn() }));
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
+const changed = vi.mocked(profileChangedAction);
 const status = vi.mocked(getLlmStatus);
 const read = vi.mocked(readCvPdf);
 const send = vi.mocked(importCv);
@@ -114,6 +117,7 @@ beforeEach(() => {
   status.mockResolvedValue(connected);
   read.mockImplementation(async (file) => ({ ok: true, data: cvText(file.name) }));
   start.mockResolvedValue(done);
+  changed.mockResolvedValue();
   current.mockResolvedValue(failure("NOT_FOUND", "Nenhum rascunho em andamento.", 404));
   send.mockResolvedValue(done);
   stored.mockResolvedValue(termList());
@@ -198,6 +202,7 @@ describe("1. escolher", () => {
     await user.click(sendButton());
     await waitFor(() => expect(send).toHaveBeenCalled());
     expect(start).toHaveBeenCalledExactlyOnceWith("EMPTY", expect.any(AbortSignal));
+    expect(changed).toHaveBeenCalledOnce();
   });
 
   it("com perfil, pode juntar ao atual", async () => {
@@ -539,6 +544,7 @@ describe("3. organizar", () => {
     await user.click(sendButton());
     expect(await screen.findByText("Nenhum perfil cadastrado.")).toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
     expect(heading("Conferir o texto")).toBeInTheDocument();
   });
 
@@ -854,6 +860,7 @@ describe("um rascunho que a tela não tinha visto", () => {
     expect(send).not.toHaveBeenCalled();
     expect(joinOption()).toBeChecked();
     expect(heading("Escolher os CVs")).toHaveFocus();
+    expect(changed).toHaveBeenCalledOnce();
   });
 
   it("sem saber se há um, nada começa", async () => {

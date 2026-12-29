@@ -106,6 +106,7 @@ export function ProfileImportForm({ replaces = false }: { replaces?: boolean }) 
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="submit"
+          variant="outline"
           disabled={pending || !yaml.trim()}
           // A natively disabled button drops the keyboard focus: while sending, and after a
           // success empties the text.

@@ -1,16 +1,18 @@
 import { cn } from "cn";
 import { Download } from "lucide-react";
+import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Profile } from "@/lib/api/client";
 import { publicApiUrl } from "@/lib/api/public-url";
 
-export function ProfileSummary({ profile }: { profile: Profile }) {
+/** The profile in numbers; `children` are what can be done with it, the main one first. */
+export function ProfileSummary({ profile, children }: { profile: Profile; children?: ReactNode }) {
   const counts = [
     ["Experiências", profile.experiences.length],
     ["Projetos", profile.projects.length],
     ["Skills", profile.skills.length],
-    ["Variantes", profile.variants.length],
+    ["Versões de CV", profile.variants.length],
   ] as const;
 
   return (
@@ -29,14 +31,17 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
             </div>
           ))}
         </dl>
-        <a
-          href={`${publicApiUrl}/profile/export`}
-          // `cn` merges the classes, as <Button> does: without it the outline has no border.
-          className={cn(buttonVariants({ variant: "outline" }))}
-        >
-          <Download aria-hidden />
-          Exportar YAML
-        </a>
+        <div className="flex flex-wrap items-start gap-2">
+          {children}
+          <a
+            href={`${publicApiUrl}/profile/export`}
+            // `cn` merges the classes, as <Button> does: without it the outline has no border.
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            <Download aria-hidden />
+            Exportar YAML
+          </a>
+        </div>
       </CardContent>
     </Card>
   );
