@@ -138,10 +138,10 @@
   --sidebar-ring: var(--color-blue-400);
 }
 
-/* Campos da edição do perfil (`data-path`). */
-[data-path] {
-  /* Abaixo do topo fixo, quando o foco rola até ele. */
-  scroll-margin-top: 10rem;
+/* Edição do perfil: o que recebe o foco fica abaixo do topo fixo. No documento, e não em
+   cada campo, porque dentro de um campo de mês o foco vai a uma parte interna. */
+:root:has([data-header]) {
+  scroll-padding-top: 10rem;
 }
 
 /* O anel vermelho da pendência esconde o do foco: pelo teclado, ganha também um contorno. */
