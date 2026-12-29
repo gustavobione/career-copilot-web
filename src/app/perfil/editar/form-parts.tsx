@@ -19,7 +19,11 @@ export function reveal(form: HTMLElement, field: HTMLElement) {
     flushSync(() => form.querySelector<HTMLInputElement>("input[data-filter]:checked")?.click());
   }
   for (let node = field.closest("details"); node; node = node.parentElement?.closest("details") ?? null) {
+    if (node.open) continue;
     node.open = true;
+    // The browser tells it later, and what mounts on opening would push the target away
+    // after the scroll: told now, it is there first.
+    flushSync(() => node.dispatchEvent(new Event("toggle")));
   }
 }
 

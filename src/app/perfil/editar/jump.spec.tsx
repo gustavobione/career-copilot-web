@@ -71,6 +71,28 @@ describe("o salto até a pendência", () => {
     expect(filter).toBeChecked();
   });
 
+  it("numa versão fechada, as linhas já existem quando a tela rola até o alvo", async () => {
+    const draft = sampleDraft();
+    draft.profile.variants[0].skillNames = [];
+    server.draft = view(draft, [{ path: "variants.0.skillNames", message: "Escolha uma skill." }]);
+    const { user } = await setup();
+    // What is above the target must be in place by then, or it pushes the target away.
+    let itemsOnScroll = -1;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      itemsOnScroll = this.closest("details")!.querySelectorAll("[data-text]").length;
+    };
+    try {
+      await user.click(button("Falta 1 campo"));
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+    const field = document.querySelector('[data-path="variants.0.skillNames"]')!;
+    expect(field).toHaveFocus();
+    expect(reachable(field)).toBe(true);
+    // The four items of the profile and the two skills, all outside of the version or in it.
+    expect(itemsOnScroll).toBeGreaterThanOrEqual(6);
+  });
+
   it("vai à lista inteira de itens pelo botão de adicionar", async () => {
     const draft = sampleDraft();
     draft.profile.experiences[1].bullets = [];
