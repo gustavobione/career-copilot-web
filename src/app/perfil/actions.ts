@@ -21,3 +21,8 @@ export async function importProfileAction(
   if (result.kind === "offline") return { status: "offline" };
   return { status: "error", message: result.error.message, issues: result.error.issues ?? [] };
 }
+
+/** The browser saved or discarded a review: the kept screens read the server again. */
+export async function profileChangedAction(): Promise<void> {
+  revalidatePath("/perfil");
+}

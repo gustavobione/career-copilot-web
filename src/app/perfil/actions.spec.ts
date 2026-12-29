@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { revalidatePath } from "next/cache";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { importProfileAction } from "@/app/perfil/actions";
+import { importProfileAction, profileChangedAction } from "@/app/perfil/actions";
 import { importProfile, type Profile } from "@/lib/api/client";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -59,5 +59,12 @@ describe("importProfileAction", () => {
     vi.mocked(importProfile).mockResolvedValue({ ok: false, kind: "offline" });
     await expect(send("a: 1")).resolves.toEqual({ status: "offline" });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("profileChangedAction", () => {
+  it("atualiza a página de perfil", async () => {
+    await profileChangedAction();
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/perfil");
   });
 });
