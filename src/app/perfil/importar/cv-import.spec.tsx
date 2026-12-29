@@ -152,7 +152,7 @@ describe("1. escolher", () => {
 
   it.each([
     [false, ["Juntar à revisão em andamento", "Começar do zero"]],
-    [true, ["Juntar à revisão em andamento", "Começar do zero", "Juntar ao perfil atual"]],
+    [true, ["Juntar à revisão em andamento", "Juntar ao perfil atual", "Começar do zero"]],
   ])("com rascunho, juntar à revisão vem primeiro e marcado (perfil: %s)", (hasProfile, names) => {
     setup({ hasDraft: true, hasProfile });
     const radios = screen.getAllByRole<HTMLInputElement>("radio");
@@ -197,23 +197,44 @@ describe("1. escolher", () => {
     expect(start).toHaveBeenCalledExactlyOnceWith(from, expect.any(AbortSignal));
   });
 
-  it("com perfil, começa do zero por padrão", async () => {
+  it("com perfil, junta ao atual por padrão, e começar do zero vem por último", async () => {
     const { user } = await review(["qa.pdf"], { hasProfile: true });
     await user.click(sendButton());
     await waitFor(() => expect(send).toHaveBeenCalled());
-    expect(start).toHaveBeenCalledExactlyOnceWith("EMPTY", expect.any(AbortSignal));
+    expect(start).toHaveBeenCalledExactlyOnceWith("PROFILE", expect.any(AbortSignal));
     expect(changed).toHaveBeenCalledOnce();
   });
 
-  it("com perfil, pode juntar ao atual", async () => {
+  it("com perfil, a ordem das opções e a marcada", () => {
+    setup({ hasProfile: true });
+    const radios = screen.getAllByRole<HTMLInputElement>("radio");
+    expect(radios.map((radio) => radio.closest("label")!.textContent)).toEqual([
+      "Juntar ao perfil atual",
+      "Começar do zero",
+    ]);
+    expect(radios[0]).toBeChecked();
+  });
+
+  it("com perfil, começar do zero se escolhe", async () => {
     const { user } = setup({ hasProfile: true });
-    expect(screen.getByRole("radio", { name: "Começar do zero" })).toBeChecked();
-    await user.click(screen.getByRole("radio", { name: "Juntar ao perfil atual" }));
+    await user.click(screen.getByRole("radio", { name: "Começar do zero" }));
     await user.upload(screen.getByLabelText("CVs em PDF"), pdf("qa.pdf"));
     await user.click(button(/^Ler/));
     await screen.findByRole("textbox", { name: /qa\.pdf/ });
     await user.click(sendButton());
-    await waitFor(() => expect(start).toHaveBeenCalledWith("PROFILE", expect.any(AbortSignal)));
+    await waitFor(() => expect(start).toHaveBeenCalledWith("EMPTY", expect.any(AbortSignal)));
+  });
+
+  // The page says "there is a profile" for one it could not read: starting from it fails.
+  it("um perfil que não dá para ler não vira um começo do zero", async () => {
+    start.mockResolvedValue(failure("INTERNAL", "O perfil salvo não segue o formato atual."));
+    const { user } = await review(["qa.pdf"], { hasProfile: true });
+    await user.click(sendButton());
+    expect(await screen.findByText("O perfil salvo não segue o formato atual.")).toBeInTheDocument();
+    await user.click(sendButton());
+    await waitFor(() => expect(start).toHaveBeenCalledTimes(2));
+    expect(start.mock.calls.map(([from]) => from)).toEqual(["PROFILE", "PROFILE"]);
+    expect(send).not.toHaveBeenCalled();
   });
 });
 
@@ -222,7 +243,10 @@ describe("2. conferir", () => {
     "Para ligar os CVs em inglês, os textos em português que já estão no perfil também vão, sem esses dados.";
 
   it("começando do zero, não fala de textos do perfil", async () => {
-    await review(["qa.pdf"], { hasProfile: true });
+    const { user } = await review(["qa.pdf"], { hasProfile: true });
+    await user.click(button("Voltar"));
+    await user.click(screen.getByRole("radio", { name: "Começar do zero" }));
+    await user.click(button("Continuar"));
     expect(screen.queryByText(alsoSent)).not.toBeInTheDocument();
   });
 
@@ -836,7 +860,7 @@ describe("rascunho que não dá para ler", () => {
   it("não oferece juntar a ele, e avisa que será substituído, sem o link", () => {
     setup({ draftUnreadable: true, hasProfile: true });
     expect(joinOption()).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Começar do zero" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Juntar ao perfil atual" })).toBeChecked();
     expect(screen.getByRole("note")).toHaveTextContent(/substitui esse rascunho/);
     expect(screen.queryByRole("link", { name: "Continuar a revisão" })).not.toBeInTheDocument();
   });

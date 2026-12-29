@@ -16,8 +16,6 @@ export function useDraftChoice(page: PageDraft) {
   const [picked, setPicked] = useState<Source | null>(null);
   /** What the browser learnt after the page was read; the next read replaces it. */
   const [newer, setNewer] = useState<boolean | null>(null);
-  /** The review being added to was gone during a send. */
-  const [lost, setLost] = useState(false);
 
   const [seen, setSeen] = useState(page);
   if (seen !== page) {
@@ -26,8 +24,8 @@ export function useDraftChoice(page: PageDraft) {
   }
 
   const hasDraft = newer ?? onPage;
-  // Starting over erases the review, so it has to be chosen.
-  const fallback: Source = hasDraft ? "DRAFT" : lost && hasProfile ? "PROFILE" : "EMPTY";
+  // Starting over throws away a review or the hand edits of a profile, so it has to be chosen.
+  const fallback: Source = hasDraft ? "DRAFT" : hasProfile ? "PROFILE" : "EMPTY";
   const from = picked === null || (picked === "DRAFT" && !hasDraft) ? fallback : picked;
 
   return {
@@ -41,18 +39,15 @@ export function useDraftChoice(page: PageDraft) {
     /** A draft was started here; the next send adds to it unless chosen otherwise. */
     started() {
       setNewer(true);
-      setLost(false);
       setPicked(null);
     },
     /** There is one this screen did not know of; the next send adds to it unless chosen otherwise. */
     found() {
       setNewer(true);
-      setLost(false);
       setPicked(null);
     },
     gone() {
       setNewer(false);
-      setLost(true);
       setPicked(null);
     },
   };

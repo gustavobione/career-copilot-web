@@ -20,8 +20,8 @@ export function ChooseStep({
   const { hasDraft, draftUnreadable } = state;
   const sources: { value: Source; label: string }[] = [];
   if (hasDraft) sources.push({ value: "DRAFT", label: "Juntar à revisão em andamento" });
-  if (hasDraft || hasProfile || draftUnreadable) sources.push({ value: "EMPTY", label: "Começar do zero" });
   if (hasProfile) sources.push({ value: "PROFILE", label: "Juntar ao perfil atual" });
+  if (hasDraft || hasProfile || draftUnreadable) sources.push({ value: "EMPTY", label: "Começar do zero" });
   const id = useId();
   const { chosen, files } = state;
   const names = chosen.length > 0 ? chosen : files;
