@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { EditorHeader } from "@/app/perfil/editar/editor-header";
-import { covers, fieldsIn, GoneNotice, Lock, reveal, Unlisted } from "@/app/perfil/editar/form-parts";
+import { covers, fieldsIn, GoneNotice, Lock, reveal } from "@/app/perfil/editar/form-parts";
+import { Unlisted } from "@/app/perfil/editar/unlisted";
 import type { EditorSession } from "@/app/perfil/editar/use-editor-session";
 import { EducationSection } from "@/components/profile-editor/education-section";
 import { ExperiencesSection } from "@/components/profile-editor/experiences-section";
