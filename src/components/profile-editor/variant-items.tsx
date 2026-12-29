@@ -1,5 +1,6 @@
 import { useSlice } from "@/components/profile-editor/editor-store";
 import { experienceTitle } from "@/components/profile-editor/experiences-section";
+import { ItemLines } from "@/components/profile-editor/item-lines";
 import { projectTitle } from "@/components/profile-editor/projects-section";
 import { VariantChoices, type ChoiceGroup } from "@/components/profile-editor/variant-choices";
 import type { ProfileDraft } from "@/lib/api/browser";
@@ -44,18 +45,7 @@ function ItemText({ id, lang, chosen }: { id: string; lang: string; chosen: bool
     const item = chosen && state.draft ? itemsById(state.draft.profile).get(id) : undefined;
     return item ? originName(state.draft!.profile, item.source, item.index) : "";
   });
-  return (
-    <>
-      <p data-text className="wrap-anywhere">
-        {text}
-      </p>
-      {origin && (
-        <p className="text-muted-foreground wrap-anywhere">
-          {origin}
-        </p>
-      )}
-    </>
-  );
+  return <ItemLines text={text} origin={origin} />;
 }
 
 function OriginName({ source, index }: { source: Source; index: number }) {

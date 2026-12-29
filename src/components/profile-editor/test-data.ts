@@ -122,6 +122,29 @@ function skill(name: string): ProfileDraft["profile"]["skills"][number] {
   };
 }
 
+/** The size the plan speaks of: 100 items and 12 versions, each with all of them. */
+export function bigDraft(): ProfileDraft {
+  const draft = sampleDraft();
+  const { profile } = draft;
+  profile.experiences = Array.from({ length: 10 }, (_, e) => ({
+    ...profile.experiences[1],
+    id: `exp-${e}`,
+    company: `Empresa ${e}`,
+    bullets: Array.from({ length: 10 }, (_, b) => bullet(`exp-${e}-${b}`, ["React"])),
+  }));
+  profile.projects = [];
+  draft.notes = [];
+  draft.files = [];
+  const ids = profile.experiences.flatMap((experience) => experience.bullets.map((each) => each.id));
+  profile.variants = Array.from({ length: 12 }, (_, v) => ({
+    ...profile.variants[0],
+    id: `cv-${v}`,
+    name: `Versão ${v}`,
+    bulletIds: ids,
+  }));
+  return draft;
+}
+
 export function view(
   draft: ProfileDraft = sampleDraft(),
   issues: ProfileDraftView["issues"] = [],
