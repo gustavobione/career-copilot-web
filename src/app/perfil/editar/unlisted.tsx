@@ -1,7 +1,7 @@
 // The pending things and notes that have no field on the screen, written out on top.
 import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { describeIssue } from "@/app/perfil/editar/describe-issue";
+import { describeIssue, describeNote } from "@/app/perfil/editar/describe-issue";
 import { covers, fieldsIn } from "@/app/perfil/editar/form-parts";
 import { useEditor, useSlice } from "@/components/profile-editor/editor-store";
 import { ownsPath } from "@/components/profile-editor/issues";
@@ -50,7 +50,7 @@ export function Unlisted({ ref }: { ref: Ref<HTMLUListElement> }) {
         .map((issue) => ({ key: issue.path, text: describeIssue(issue, draft.profile) })),
       ...draft.notes
         .filter((note) => !shown.has(note.id))
-        .map((note) => ({ key: `note ${note.id}`, text: `${note.itemId}: ${note.message}`, note: note.id })),
+        .map((note) => ({ key: `note ${note.id}`, text: describeNote(note, draft.profile), note: note.id })),
     ];
     setLines((last) => (JSON.stringify(last) === JSON.stringify(next) ? last : next));
   }, [issues, notes, store]);

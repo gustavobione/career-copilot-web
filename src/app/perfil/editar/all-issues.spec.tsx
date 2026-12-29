@@ -114,12 +114,14 @@ describe("cada pendência e nota tem um lugar", () => {
     const draft = sampleDraft();
     draft.notes = [
       { id: "a", itemId: "sumiu", field: "company", message: "Primeira perdida." },
-      { id: "b", itemId: "nimbus", field: "salary", message: "Segunda perdida." },
+      { id: "b", itemId: "nimbus-2", field: "salary", message: "Segunda perdida." },
     ];
     server.draft = view(draft);
     const { user } = await setup();
     expect(within(unlisted()).getAllByRole("listitem")).toHaveLength(2);
-    expect(unlisted()).toHaveTextContent("sumiu: Primeira perdida.");
+    // The item by its name, never by the id the app made; alone when it is gone.
+    const texts = within(unlisted()).getAllByRole("listitem").map((each) => each.firstChild!.textContent);
+    expect(texts).toEqual(["Primeira perdida.", "Experiência 1 (Nimbus), item 2: Segunda perdida."]);
     await user.click(within(unlisted()).getAllByRole("button", { name: "Está certo" })[0]);
     expect(unlisted()).not.toHaveTextContent("Primeira perdida.");
     expect(within(unlisted()).getByRole("button", { name: "Está certo" })).toHaveFocus();
