@@ -75,7 +75,7 @@ export function BulletsEditor({ path }: { path: ListPath }) {
           </Button>
         )}
       </FieldFrame>
-      <p className="text-muted-foreground">Um item novo não entra em nenhum CV sozinho: coloque em Versões de CV.</p>
+      <p className="text-muted-foreground">Quais itens entram em cada CV, e em que ordem, você escolhe em Versões de CV.</p>
     </div>
   );
 }
