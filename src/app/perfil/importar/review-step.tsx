@@ -4,10 +4,12 @@ import { HiddenList } from "@/app/perfil/importar/hidden-list";
 import { isConnected } from "@/app/perfil/importar/use-claude-status";
 import { textError, tooBig, type CvFile } from "@/app/perfil/importar/use-cv-files";
 import type { CvImportState } from "@/app/perfil/importar/use-cv-import";
+import { LANGUAGES } from "@/components/profile-editor/labels";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { CvText } from "@/lib/api/browser";
 
@@ -158,18 +160,18 @@ function ReviewFile({ file, state }: { file: CvFile; state: CvImportState }) {
           <>
             <label className="flex flex-wrap items-center gap-2 font-medium">
               Idioma
-              <select
+              <NativeSelect
                 aria-label={`Idioma de ${file.name}`}
                 value={cv.lang}
                 disabled={state.running}
                 onChange={(event) =>
                   state.edit(file.id, { lang: event.target.value as CvText["lang"] })
                 }
-                className="h-8 rounded-lg border border-input bg-background px-2 text-base font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+                className="font-normal"
               >
-                <option value="pt-BR">Português</option>
-                <option value="en">Inglês</option>
-              </select>
+                <NativeSelectOption value="pt-BR">{LANGUAGES["pt-BR"]}</NativeSelectOption>
+                <NativeSelectOption value="en">{LANGUAGES.en}</NativeSelectOption>
+              </NativeSelect>
             </label>
             <div className="space-y-1.5">
               <label htmlFor={`${id}-text`} className="block font-medium wrap-anywhere">
