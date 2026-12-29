@@ -36,9 +36,11 @@ export function useRemoval(list: ListPath) {
   const ref = useRef<HTMLDivElement>(null);
   function remove(index: number) {
     flushSync(() => store.dispatch({ type: "remove", list, index }));
-    const next = ref.current?.querySelectorAll(`[data-item="${list.join(".")}"]`)[index];
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>(`[data-item="${list.join(".")}"]`) ?? [])];
+    const next = items.slice(index).find((item) => !item.hidden);
     const target = next
-      ? next.querySelector<HTMLElement>("input, select, textarea, button")
+      ? // A closed card only takes the focus on its summary.
+        next.querySelector<HTMLElement>("summary, input, select, textarea, button")
       : ref.current?.querySelector<HTMLElement>(`[data-add="${list.join(".")}"]`);
     target?.focus();
   }

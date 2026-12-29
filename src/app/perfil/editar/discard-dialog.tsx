@@ -1,14 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/profile-editor/confirm-dialog";
 import { Button } from "@/components/ui/button";
 
 export function DiscardDialog({ onDiscard, disabled }: { onDiscard: () => void; disabled?: boolean }) {
@@ -17,7 +8,7 @@ export function DiscardDialog({ onDiscard, disabled }: { onDiscard: () => void; 
   useLayoutEffect(() => () => setOpen(false), []);
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <>
       <Button
         variant="ghost"
         onClick={() => setOpen(true)}
@@ -28,26 +19,17 @@ export function DiscardDialog({ onDiscard, disabled }: { onDiscard: () => void; 
       >
         Descartar rascunho
       </Button>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Descartar o rascunho?</AlertDialogTitle>
-          <AlertDialogDescription>
-            A revisão será perdida. O perfil salvo continua como está.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={() => {
-              setOpen(false);
-              onDiscard();
-            }}
-          >
-            Descartar
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Descartar o rascunho?"
+        description="A revisão será perdida. O perfil salvo continua como está."
+        action="Descartar"
+        onConfirm={() => {
+          setOpen(false);
+          onDiscard();
+        }}
+      />
+    </>
   );
 }

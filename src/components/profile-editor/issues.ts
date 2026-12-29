@@ -3,6 +3,20 @@ import type { ProfileDraftView } from "@/lib/api/browser";
 
 export type Issue = ProfileDraftView["issues"][number];
 
+/** A list is one field: an issue about one of its positions, and nothing deeper, is its own. */
+export function ownsPath(field: string, path: string, list: boolean) {
+  if (path === field) return true;
+  return list && path.startsWith(`${field}.`) && /^\d+$/.test(path.slice(field.length + 1));
+}
+
+/** How many fields are pending under a path: what a closed card or block says. */
+export function countPending(issues: Issue[], path: string) {
+  const fields = issues
+    .filter((issue) => issue.path === path || issue.path.startsWith(`${path}.`))
+    .map((issue) => issue.path.replace(/\.\d+$/, ""));
+  return new Set(fields).size;
+}
+
 /**
  * Keeps the server's issues, which point at list positions, in step with a change until
  * the next answer: what changed stops being pending, and positions follow the items.

@@ -155,3 +155,17 @@ describe("noteTarget e newId", () => {
     expect(newId(taken, "formacao")).toMatch(/^[a-z0-9-]+$/);
   });
 });
+
+describe("notas de itens com o mesmo id", () => {
+  it("remover um item não leva a nota de uma experiência que tem o mesmo id", () => {
+    const draft = sampleDraft();
+    // As the merge numbers them: a second experience at Nimbus, and the items of the first.
+    draft.profile.experiences[1].id = "nimbus-2";
+    draft.notes = [
+      { id: "a", itemId: "nimbus-2", field: "company", message: "Da experiência." },
+      { id: "b", itemId: "nimbus-2", field: "text", message: "Do item." },
+    ];
+    const next = draftReducer(draft, { type: "remove", list: ["experiences", 0, "bullets"], index: 1 });
+    expect(next.notes.map((note) => note.id)).toEqual(["a"]);
+  });
+});

@@ -3,12 +3,12 @@ import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "rea
 import Link from "next/link";
 import { describeIssue } from "@/app/perfil/editar/describe-issue";
 import { useEditor, useSlice } from "@/components/profile-editor/editor-store";
+import { ownsPath } from "@/components/profile-editor/issues";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 /** Whether a path of an issue is this field's: a list also takes those of its positions. */
 export function covers(field: HTMLElement, path: string) {
-  const own = field.dataset.path!;
-  return path === own || (field.dataset.list !== undefined && path.startsWith(`${own}.`));
+  return ownsPath(field.dataset.path!, path, field.dataset.list !== undefined);
 }
 
 export const fieldsIn = (form: HTMLElement) => [...form.querySelectorAll<HTMLElement>("[data-path]")];

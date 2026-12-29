@@ -1,10 +1,10 @@
+import { dropNotes, languageKey, noteTarget } from "@/components/profile-editor/notes";
+import { valueAt, type ListPath, type Path } from "@/components/profile-editor/paths";
 import type { ProfileDraft } from "@/lib/api/browser";
 
 type Profile = ProfileDraft["profile"];
 
-/** Where something is, from `draft.profile`: `["education", 0, "course"]`. */
-export type Path = (string | number)[];
-export type ListPath = Path;
+export { noteTarget, valueAt, type ListPath, type Path };
 
 export type DraftAction =
   | { type: "set"; path: Path; value: unknown }
@@ -44,17 +44,6 @@ export function draftReducer(draft: ProfileDraft, action: DraftAction): ProfileD
   }
 }
 
-/** The value at a path, or `undefined` when there is no such path. */
-export function valueAt(source: unknown, path: Path): unknown {
-  return path.reduce<unknown>(
-    (node, key) =>
-      node !== null && typeof node === "object" && Object.hasOwn(node, key)
-        ? (node as Record<string | number, unknown>)[key]
-        : undefined,
-    source,
-  );
-}
-
 /** Copies only what is on the way to the path, which must exist. */
 function setAt(node: unknown, [key, ...rest]: Path, value: unknown): unknown {
   if (key === undefined) return value;
@@ -78,13 +67,6 @@ function set(draft: ProfileDraft, path: Path, value: unknown) {
   return list === "languages" && typeof index === "number" ? moveLanguageNotes(draft, next, index) : next;
 }
 
-type SpokenLanguage = Profile["languages"][number];
-
-/** A language has no id: its notes point at its name. */
-function languageKey({ name, translations }: SpokenLanguage) {
-  return name || translations.en.name;
-}
-
 function moveLanguageNotes(before: ProfileDraft, after: ProfileDraft, index: number) {
   const from = languageKey(before.profile.languages[index]);
   const to = languageKey(after.profile.languages[index]);
@@ -103,29 +85,6 @@ function renameNotes(draft: ProfileDraft, from: string, to: string): ProfileDraf
   };
 }
 
-/** What `notes[].itemId` holds for each item that can have notes. */
-const NOTE_KEYS: Record<string, (item: never) => string> = {
-  experiences: (item: { id: string }) => item.id,
-  projects: (item: { id: string }) => item.id,
-  bullets: (item: { id: string }) => item.id,
-  education: (item: { id: string }) => item.id,
-  variants: (item: { id: string }) => item.id,
-  skills: (item: { name: string }) => item.name,
-  languages: languageKey,
-};
-
-/** The item and field a note about this path points at; `null` when there are no notes there. */
-export function noteTarget(draft: ProfileDraft, path: Path) {
-  for (let end = path.length - 1; end > 0; end--) {
-    const list = path[end - 1];
-    if (typeof path[end] !== "number" || typeof list !== "string" || !(list in NOTE_KEYS)) continue;
-    const item = valueAt(draft.profile, path.slice(0, end + 1));
-    if (!item || typeof item !== "object") return null;
-    return { itemId: NOTE_KEYS[list](item as never), field: path.slice(end + 1).join(".") };
-  }
-  return null;
-}
-
 /** Removes an item and whatever pointed at it: in variants, bullets, files and notes. */
 function remove(draft: ProfileDraft, path: ListPath, index: number): ProfileDraft {
   const list = valueAt(draft.profile, path);
@@ -137,31 +96,31 @@ function remove(draft: ProfileDraft, path: ListPath, index: number): ProfileDraf
     list.filter((_, i) => i !== index),
   );
   const top = path.length === 1 ? path[0] : undefined;
-  const gone = new Set<string>();
+  /** What had notes, to take them along. */
+  const gone: [string, string][] = [];
 
   if (top === "experiences" || top === "projects") {
     const bulletIds = (removed as Profile["experiences"][number]).bullets.map((bullet) => bullet.id);
     next = dropFromVariants(next, "bulletIds", new Set(bulletIds));
-    bulletIds.forEach((id) => gone.add(id));
-    gone.add(removed.id);
+    gone.push([top, removed.id], ...bulletIds.map((id): [string, string] => ["bullets", id]));
   } else if (path.at(-1) === "bullets") {
     next = dropFromVariants(next, "bulletIds", new Set([removed.id]));
-    gone.add(removed.id);
+    gone.push(["bullets", removed.id]);
   } else if (top === "skills") {
     next = dropSkill(next, removed.name);
-    gone.add(removed.name);
+    gone.push(["skills", removed.name]);
   } else if (top === "variants") {
     next = { ...next, files: next.files.filter((file) => file.variantId !== removed.id) };
-    gone.add(removed.id);
+    gone.push(["variants", removed.id]);
   } else if (top === "education") {
-    gone.add(removed.id);
+    gone.push(["education", removed.id]);
   } else if (top === "languages") {
     const key = languageKey(removed);
-    if (!next.profile.languages.some((other) => languageKey(other) === key)) gone.add(key);
+    if (!next.profile.languages.some((other) => languageKey(other) === key)) gone.push(["languages", key]);
   }
 
-  const notes = next.notes.filter((note) => !gone.has(note.itemId));
-  return notes.length === next.notes.length ? next : { ...next, notes };
+  const notes = dropNotes(next.notes, gone);
+  return notes === next.notes ? next : { ...next, notes };
 }
 
 /** The list with each item changed, or the same list when none did. */

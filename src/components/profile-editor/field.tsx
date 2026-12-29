@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { noteTarget, valueAt, type Path } from "@/components/profile-editor/draft-state";
 import { useEditor, useSlice, type EditorState } from "@/components/profile-editor/editor-store";
+import { ownsPath } from "@/components/profile-editor/issues";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -12,14 +13,9 @@ export function useValue<T>(path: Path) {
   return [value, (next: T) => store.dispatch({ type: "set", path, value: next })] as const;
 }
 
-/** A list is one field: what is about one of its positions is about it. */
-function belongs(path: string, field: string, list: boolean) {
-  return path === field || (list && path.startsWith(`${field}.`));
-}
-
 /** What the server says is pending in a field, as one text. */
 function issueAt({ issues }: EditorState, path: string, list: boolean) {
-  const own = issues.filter((issue) => belongs(issue.path, path, list));
+  const own = issues.filter((issue) => ownsPath(path, issue.path, list));
   return [...new Set(own.map((issue) => issue.message))].join(" ");
 }
 
@@ -28,7 +24,7 @@ function notesAt({ draft }: EditorState, path: Path, list: boolean) {
   const target = draft && noteTarget(draft, path);
   const notes = target
     ? draft.notes.filter(
-        (note) => note.itemId === target.itemId && belongs(note.field, target.field, list),
+        (note) => note.itemId === target.itemId && ownsPath(target.field, note.field, list),
       )
     : [];
   return JSON.stringify(notes.map(({ id, message }) => [id, message]));

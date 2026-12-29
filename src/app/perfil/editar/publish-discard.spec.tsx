@@ -56,17 +56,18 @@ describe("pendências", () => {
   });
 
   it("o que não tem campo na tela aparece escrito no topo", async () => {
+    server.draft = view(sampleDraft(), [...issues, { path: "experiences.0.id", message: "Id repetido." }]);
     await setup();
     const list = screen.getByRole("list", { name: "Pendências sem campo nesta tela" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    expect(list).toHaveTextContent("Experiência 1 (Nimbus), empresa: Preencha este campo.");
+    expect(list).toHaveTextContent("Experiência 1 (Nimbus), id: Id repetido.");
   });
 
   it("fala de uma lista inteira no plural", async () => {
-    server.draft = view(sampleDraft(), [{ path: "experiences.0.bullets", message: "Preencha este campo." }]);
+    server.draft = view(sampleDraft(), [{ path: "identity.links", message: "Confira." }]);
     await setup();
     expect(screen.getByRole("list", { name: "Pendências sem campo nesta tela" })).toHaveTextContent(
-      "Experiência 1 (Nimbus), itens: Preencha este campo.",
+      "Dados pessoais, links: Confira.",
     );
   });
 
