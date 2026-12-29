@@ -39,7 +39,7 @@ export function OverwriteDialog({
           Baixar o perfil atual (YAML)
         </a>
       ) : (
-        <p className="text-muted-foreground">
+        <p className="text-center text-sm text-muted-foreground sm:text-left">
           Não consegui ler o perfil atual, então não dá para baixá-lo.
         </p>
       )}

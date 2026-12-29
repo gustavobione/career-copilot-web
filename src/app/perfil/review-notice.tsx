@@ -1,19 +1,19 @@
 import { cn } from "cn";
 import Link from "next/link";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 
 /** A review was started and not saved yet. */
 export function ReviewNotice() {
   return (
-    <Alert role="note">
-      <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-foreground">
-        <p>Você tem uma revisão em andamento.</p>
-        <Link href="/perfil/editar" className={cn(buttonVariants())}>
-          Continuar
-        </Link>
-      </AlertDescription>
-    </Alert>
+    <div
+      role="note"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10"
+    >
+      <p>Você tem uma revisão em andamento.</p>
+      <Link href="/perfil/editar" className={cn(buttonVariants())}>
+        Continuar
+      </Link>
+    </div>
   );
 }
 
