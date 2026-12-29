@@ -1180,7 +1180,7 @@ export interface operations {
                     "text/html": string;
                 };
             };
-            /** @description Variante ou perfil não encontrado. */
+            /** @description Versão de CV ou perfil não encontrado. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1189,7 +1189,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description Falta tradução no perfil para o idioma da variante. */
+            /** @description Falta tradução no perfil para o idioma da versão de CV. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1228,7 +1228,7 @@ export interface operations {
                     "application/pdf": string;
                 };
             };
-            /** @description Variante ou perfil não encontrado. */
+            /** @description Versão de CV ou perfil não encontrado. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1237,7 +1237,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description Falta tradução no perfil para o idioma da variante. */
+            /** @description Falta tradução no perfil para o idioma da versão de CV. */
             422: {
                 headers: {
                     [name: string]: unknown;
