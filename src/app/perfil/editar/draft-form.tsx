@@ -6,6 +6,7 @@ import { EducationSection } from "@/components/profile-editor/education-section"
 import { ExperiencesSection } from "@/components/profile-editor/experiences-section";
 import { IdentitySection } from "@/components/profile-editor/identity-section";
 import { LanguagesSection } from "@/components/profile-editor/languages-section";
+import { ProjectsSection } from "@/components/profile-editor/projects-section";
 import { TargetsSection } from "@/components/profile-editor/targets-section";
 
 // One element for good: the form rendering again does not render the sections.
@@ -15,6 +16,7 @@ const SECTIONS = (
     <IdentitySection />
     <TargetsSection />
     <ExperiencesSection />
+    <ProjectsSection />
     <EducationSection />
     <LanguagesSection />
   </>
