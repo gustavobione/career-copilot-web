@@ -33,8 +33,9 @@ export function useConfirmedRemoval<T extends Listed>(
   const there = useSlice((state) =>
     ((valueAt(state.draft?.profile, list) ?? []) as T[]).some((item) => item.id === asked.id),
   );
-  // Another draft took the item away: there is nothing left to ask about.
-  if (open && !there) setOpen(false);
+  const ready = useSlice((state) => state.phase === "ready");
+  // Another draft took the item away, or nothing can change: the question has no answer left.
+  if (open && (!there || !ready)) setOpen(false);
   // The screen is kept while hidden: it must not come back with the question open.
   useLayoutEffect(() => () => setOpen(false), []);
 

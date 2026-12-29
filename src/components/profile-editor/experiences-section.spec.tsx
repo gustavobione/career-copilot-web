@@ -1,4 +1,4 @@
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ExperiencesSection } from "@/components/profile-editor/experiences-section";
 import { sampleDraft, view } from "@/components/profile-editor/test-data";
@@ -182,5 +182,17 @@ describe("espaço dos blocos abertos", () => {
     for (const summary of document.querySelectorAll("details > summary")) {
       expect(summary.nextElementSibling).toHaveClass("pt-4");
     }
+  });
+});
+
+describe("pergunta antes de remover", () => {
+  it.each(["conflict", "gone"] as const)("fecha sozinha quando o rascunho deixa de aceitar mudanças (%s)", async (phase) => {
+    const { user, store, profile } = renderEditor(<ExperiencesSection />);
+    summary(0).click();
+    await user.click(button("Remover experiência 1"));
+    expect(dialog().getByRole("button", { name: "Remover" })).toBeInTheDocument();
+    act(() => store.patch({ phase }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(profile().experiences).toHaveLength(2);
   });
 });
