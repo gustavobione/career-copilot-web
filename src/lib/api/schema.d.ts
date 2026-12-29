@@ -633,6 +633,7 @@ export interface components {
                 path: string;
                 message: string;
             }[];
+            version: string;
         };
         LlmStatus: {
             connected: boolean;
@@ -692,7 +693,7 @@ export interface components {
         ApiError: {
             error: {
                 /** @enum {string} */
-                code: "VALIDATION_ERROR" | "YAML_PARSE_ERROR" | "NOT_FOUND" | "TRANSLATION_MISSING" | "LLM_UNAVAILABLE" | "LLM_LIMIT" | "LLM_FAILED" | "PDF_UNREADABLE" | "CANCELED" | "INTERNAL";
+                code: "VALIDATION_ERROR" | "YAML_PARSE_ERROR" | "NOT_FOUND" | "CONFLICT" | "TRANSLATION_MISSING" | "LLM_UNAVAILABLE" | "LLM_LIMIT" | "LLM_FAILED" | "PDF_UNREADABLE" | "CANCELED" | "INTERNAL";
                 message: string;
                 issues?: {
                     path: string;
@@ -930,7 +931,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProfileDraft"];
+                "application/json": {
+                    version: string;
+                    draft: components["schemas"]["ProfileDraft"];
+                };
             };
         };
         responses: {
@@ -953,6 +957,15 @@ export interface operations {
             };
             /** @description Nenhum rascunho em andamento. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description O rascunho mudou em outro lugar. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1057,7 +1070,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: string;
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -1078,6 +1097,15 @@ export interface operations {
             };
             /** @description Nenhum rascunho em andamento. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description O rascunho mudou em outro lugar. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

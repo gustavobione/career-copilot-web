@@ -126,5 +126,5 @@ export function view(
   draft: ProfileDraft = sampleDraft(),
   issues: ProfileDraftView["issues"] = [],
 ): ProfileDraftView {
-  return { draft, issues };
+  return { draft, issues, version: "v1" };
 }

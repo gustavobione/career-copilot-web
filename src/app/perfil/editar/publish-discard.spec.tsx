@@ -15,6 +15,7 @@ import {
   serve,
   server,
   setup,
+  write,
 } from "@/app/perfil/editar/editor-server";
 import { sampleDraft, view } from "@/components/profile-editor/test-data";
 
@@ -90,7 +91,7 @@ describe("salvar perfil", () => {
   it("espera o salvamento pendente, publica e vai para o perfil, sem salvar depois", async () => {
     let answer!: () => void;
     save.mockImplementationOnce(
-      (draft) => new Promise((resolve) => (answer = () => resolve({ ok: true, data: view(draft) }))),
+      (version, draft) => new Promise((resolve) => (answer = () => resolve(write(version, draft)))),
     );
     const { user, leave } = await setup();
     await user.type(name(), "!");

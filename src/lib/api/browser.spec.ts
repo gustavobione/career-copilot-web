@@ -53,13 +53,23 @@ describe("chamadas do navegador à API", () => {
     ["importCv", () => importCv(body), "POST", "/cv-import/cvs"],
     ["getDraft", () => getDraft(), "GET", "/profile-draft"],
     ["startDraft", () => startDraft("EMPTY"), "POST", "/profile-draft"],
-    ["saveDraft", () => saveDraft({} as ProfileDraft), "PUT", "/profile-draft"],
-    ["publishDraft", () => publishDraft(), "POST", "/profile-draft/publish"],
+    ["saveDraft", () => saveDraft("v1", {} as ProfileDraft), "PUT", "/profile-draft"],
+    ["publishDraft", () => publishDraft("v1"), "POST", "/profile-draft/publish"],
   ])("%s chama %s %s", async (_, call, method, path) => {
     respond(200, { ok: 1 });
     await expect(call()).resolves.toEqual({ ok: true, data: { ok: 1 } });
     expect(sent()).toEqual([method, path]);
     expect(new URL(sentRequest().url).origin).toBe("http://127.0.0.1:3001");
+  });
+
+  it("salvar e publicar dizem qual versão do rascunho viram", async () => {
+    respond(200, {});
+    await saveDraft("v1", {} as ProfileDraft);
+    await expect(sentRequest().json()).resolves.toEqual({ version: "v1", draft: {} });
+    fetchMock.mockClear();
+    respond(200, {});
+    await publishDraft("v2");
+    await expect(sentRequest().json()).resolves.toEqual({ version: "v2" });
   });
 
   it("discardDraft chama DELETE /profile-draft e aceita o 204", async () => {

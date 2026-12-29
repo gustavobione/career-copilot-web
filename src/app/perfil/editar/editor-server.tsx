@@ -15,6 +15,7 @@ import {
   startDraft,
   type ApiError,
   type Profile,
+  type ProfileDraft,
   type ProfileDraftView,
 } from "@/lib/api/browser";
 
@@ -32,22 +33,40 @@ export function failure(code: ApiError["code"], message: string, status = 500, i
   return { ok: false, kind: "error", status, error: { code, message, issues } } as const;
 }
 export const missing = failure("NOT_FOUND", "Nenhum rascunho em andamento.", 404);
+export const changedElsewhere = failure("CONFLICT", "O rascunho mudou em outro lugar.", 409);
+
+let versions = 1;
+const nextVersion = () => `v${++versions}`;
+
+/** Another tab, or an import: it writes to the server without this screen knowing. */
+export function elsewhere(change: (draft: ProfileDraft) => void) {
+  const draft = structuredClone(server.draft!.draft);
+  change(draft);
+  server.draft = { draft, issues: server.draft!.issues, version: nextVersion() };
+}
+export const rename = (name: string) => elsewhere((draft) => (draft.profile.identity.name = name));
+
+/** The API's part of a save: it only writes over the version it has. */
+export async function write(version: string, draft: ProfileDraft) {
+  if (!server.draft) return missing;
+  if (server.draft.version !== version) return changedElsewhere;
+  server.draft = { draft: structuredClone(draft), issues: server.draft.issues, version: nextVersion() };
+  return { ok: true as const, data: structuredClone(server.draft) };
+}
 
 /** A server with a draft that behaves like the API. */
 export function serve() {
   server.draft = view();
   read.mockImplementation(async () => (server.draft ? { ok: true, data: structuredClone(server.draft) } : missing));
-  save.mockImplementation(async (draft) => {
-    if (!server.draft) return missing;
-    server.draft = { draft: structuredClone(draft), issues: server.draft.issues };
-    return { ok: true, data: structuredClone(server.draft) };
-  });
+  save.mockImplementation(write);
   start.mockImplementation(async () => ({ ok: true, data: (server.draft = view()) }));
   discard.mockImplementation(async () => {
     server.draft = null;
     return { ok: true, data: undefined };
   });
-  publish.mockImplementation(async () => {
+  publish.mockImplementation(async (version) => {
+    if (!server.draft) return missing;
+    if (server.draft.version !== version) return changedElsewhere;
     server.draft = null;
     return { ok: true, data: {} as Profile };
   });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { EditorStore } from "@/components/profile-editor/editor-store";
-import { saveDraft } from "@/lib/api/browser";
+import { getDraft, saveDraft } from "@/lib/api/browser";
 import { reason, UNEXPECTED } from "@/lib/api/failure";
 
 const DELAY = 800;
@@ -17,7 +17,8 @@ export function createAutosave(store: EditorStore) {
 
   const confirmLeave = (event: BeforeUnloadEvent) => event.preventDefault();
   function guard() {
-    if (unsaved() && writable()) window.addEventListener("beforeunload", confirmLeave);
+    // In a conflict nothing is sent, but what was typed is still only here.
+    if (unsaved() && (writable() || store.get().phase === "conflict")) window.addEventListener("beforeunload", confirmLeave);
     else window.removeEventListener("beforeunload", confirmLeave);
   }
 
@@ -26,27 +27,46 @@ export function createAutosave(store: EditorStore) {
     timer = undefined;
   }
 
-  /** Returns whether the server took it. */
+  /** Returns whether the server took it, so that what changed since can go. */
   async function send() {
-    const { draft, revision } = store.get();
-    if (!draft) return false;
+    const sending = store.send();
+    if (!sending) return false;
     store.patch({ save: "saving" });
     let error = UNEXPECTED;
     try {
-      const result = await saveDraft(draft);
+      const result = await saveDraft(sending.version, sending.draft);
       if (result.ok) {
-        store.confirm(revision, result.data);
+        store.confirm(sending.revision, result.data);
         return true;
       }
+      // Refused; after any other error it may still have been written.
+      if (result.kind === "error" && result.status < 500) store.refused(sending);
       if (result.kind === "error" && result.error.code === "NOT_FOUND") {
         store.patch({ phase: "gone" });
         return false;
       }
+      if (result.kind === "error" && result.error.code === "CONFLICT") return await readAgain();
       error = reason(result);
     } catch {
       // An answer that could not be read: the same as any other failure.
     }
     store.patch({ save: "failed", saveError: error });
+    return false;
+  }
+
+  /** The draft is not the version sent: finds out what the server has. */
+  async function readAgain() {
+    const read = await getDraft();
+    // A discard is waiting for this call: the draft goes anyway.
+    if (!writable()) return false;
+    if (read.ok) {
+      const outcome = store.reconcile(read.data);
+      if (outcome !== "same") return outcome !== "conflict";
+    } else if (read.kind === "error" && read.error.code === "NOT_FOUND") {
+      store.patch({ phase: "gone" });
+      return false;
+    }
+    store.patch({ save: "failed", saveError: read.ok ? UNEXPECTED : reason(read) });
     return false;
   }
 

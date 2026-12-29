@@ -13,6 +13,9 @@ import {
 } from "@/lib/api/browser";
 import { reason, UNEXPECTED, type Failure } from "@/lib/api/failure";
 
+const CHANGED = "O rascunho mudou. Confira antes de salvar.";
+const ALREADY = "Já havia um rascunho em andamento.";
+
 /** What the page read on the server: it only seeds the editor. */
 export type EditorPage = {
   view: ProfileDraftView | null;
@@ -39,39 +42,45 @@ export function useEditorSession(page: EditorPage) {
     visible.current = true;
     let hidden = false;
 
+    const busy = () => ["publishing", "discarding"].includes(store.get().phase);
+
     async function reload() {
-      const busy = () => ["publishing", "discarding"].includes(store.get().phase);
       if (busy()) return;
       await autosave.hold();
-      if (hidden) return;
+      try {
+        // A publish or a discard may have begun while the save in flight ended.
+        if (!hidden && !busy()) await readAgain();
+      } finally {
+        autosave.release();
+      }
+    }
+
+    async function readAgain() {
       const asked = store.get().phase;
       const result = await getDraft().catch(() => null);
       // Published or discarded meanwhile: the answer is about a draft that may be gone.
       if (hidden || store.get().phase !== asked) return;
       const { draft, phase, revision, savedRevision } = store.get();
-      const unsaved = revision !== savedRevision;
 
       if (result?.ok) {
         setFailure(null);
-        const { data } = result;
-        // Another draft than the one last heard of: imported or edited somewhere else.
-        if (!draft || phase !== "ready" || !store.isServerDraft(data.draft)) store.load(data);
-        else if (!unsaved) store.refresh(data.issues);
+        if (!draft || phase === "done" || phase === "gone") store.load(result.data);
+        else store.reconcile(result.data);
       } else if (result?.kind === "error" && result.error.code === "NOT_FOUND") {
         setFailure(null);
         // Never drops what was typed without saying so.
-        if (unsaved && phase === "ready") store.patch({ phase: "gone" });
+        if (revision !== savedRevision && ["ready", "conflict"].includes(phase)) store.patch({ phase: "gone" });
         else store.load(null);
       } else if (!draft) {
         setFailure(result);
       }
-      autosave.release();
     }
 
     void reload();
     return () => {
       // An old failure must not be there when the screen shows again.
       setActionError("");
+      store.patch({ notice: "" });
       hidden = true;
       visible.current = false;
     };
@@ -85,15 +94,28 @@ export function useEditorSession(page: EditorPage) {
     if (visible.current) router.push("/perfil");
   }
 
+  /** Shows a draft where there was none. */
+  function open(view: ProfileDraftView, notice = "") {
+    setPublished(false);
+    // The button goes away with the empty screen: on to the first field.
+    flushSync(() => store.load(view));
+    document.querySelector<HTMLElement>('[data-path="identity.name"]')?.focus();
+    // After the screen is there, so that it is announced.
+    if (notice) store.patch({ notice });
+  }
+
   async function start() {
     setActionError("");
+    // One may have been started somewhere else: starting would erase it.
+    const current = await getDraft().catch(() => null);
+    if (current?.ok) return open(current.data, ALREADY);
+    if (!(current?.kind === "error" && current.error.code === "NOT_FOUND")) {
+      setActionError(current ? reason(current) : UNEXPECTED);
+      return;
+    }
     const result = await startDraft("PROFILE").catch(() => null);
-    if (result?.ok) {
-      setPublished(false);
-      // The button goes away with the empty screen: on to the first field.
-      flushSync(() => store.load(result.data));
-      document.querySelector<HTMLElement>('[data-path="identity.name"]')?.focus();
-    } else setActionError(result ? reason(result) : UNEXPECTED);
+    if (result?.ok) open(result.data);
+    else setActionError(result ? reason(result) : UNEXPECTED);
   }
 
   /** Returns `false` when something is still pending in the draft. */
@@ -113,7 +135,7 @@ export function useEditorSession(page: EditorPage) {
       return false;
     }
 
-    const result = await publishDraft().catch(() => null);
+    const result = await publishDraft(store.version()).catch(() => null);
     if (result?.ok) {
       setPublished(true);
       await finish();
@@ -123,11 +145,35 @@ export function useEditorSession(page: EditorPage) {
       store.patch({ phase: "gone" });
       return true;
     }
+    if (result?.kind === "error" && result.error.code === "CONFLICT") {
+      await showNewest();
+      return true;
+    }
     const issues = result?.kind === "error" ? (result.error.issues ?? []) : [];
     if (issues.length > 0) store.patch({ issues });
     else setActionError(result ? reason(result) : UNEXPECTED);
     reopen();
     return issues.length === 0;
+  }
+
+  /** What was about to be published is not the draft any more: show it, publish nothing. */
+  async function showNewest() {
+    const read = await getDraft().catch(() => null);
+    if (read?.ok) {
+      store.load(read.data);
+      setActionError(CHANGED);
+    } else if (read?.kind === "error" && read.error.code === "NOT_FOUND") {
+      store.patch({ phase: "gone" });
+    } else {
+      store.patch({ phase: "ready" });
+      setActionError(read ? reason(read) : UNEXPECTED);
+    }
+  }
+
+  /** Ends a conflict by saving what is on the screen over the other draft. */
+  function keepMine() {
+    store.keepMine();
+    void autosave.flush();
   }
 
   async function discard() {
@@ -155,6 +201,7 @@ export function useEditorSession(page: EditorPage) {
     start,
     publish,
     discard,
+    keepMine,
   };
 }
 

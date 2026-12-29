@@ -1,7 +1,7 @@
-import { useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { DiscardDialog } from "@/app/perfil/editar/discard-dialog";
 import type { EditorSession } from "@/app/perfil/editar/use-editor-session";
-import { useSlice } from "@/components/profile-editor/editor-store";
+import { useEditor, useSlice } from "@/components/profile-editor/editor-store";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -27,7 +27,10 @@ export function EditorHeader({
   const saveError = useSlice((state) => state.saveError);
   const phase = useSlice((state) => state.phase);
   const missing = useSlice((state) => state.issues.length);
+  const notice = useSlice((state) => state.notice);
+  const { store } = useEditor();
   const busy = phase !== "ready";
+  const conflict = phase === "conflict";
   const state = useRef<HTMLParagraphElement>(null);
   if (phase === "gone") return null;
 
@@ -35,6 +38,12 @@ export function EditorHeader({
     // The button goes away while it saves.
     state.current?.focus();
     void session.autosave.flush();
+  }
+
+  /** The buttons of the conflict go away with it: the focus goes to how the saving goes. */
+  function choose(choice: () => void) {
+    state.current?.focus();
+    choice();
   }
 
   return (
@@ -48,7 +57,10 @@ export function EditorHeader({
           data-testid="save-state"
           className={save === "failed" ? "text-destructive" : "text-muted-foreground"}
         >
-          {SAVE_STATES[save]}
+          {conflict ? "Não salvo" : SAVE_STATES[save]}
+        </p>
+        <p aria-live="polite" className="text-muted-foreground">
+          {notice}
         </p>
         {save === "failed" && (
           <>
@@ -59,27 +71,59 @@ export function EditorHeader({
           </>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {missing > 0 && (
-          <Button variant="outline" onClick={onMissing} disabled={busy}>
-            {missing === 1 ? "Falta 1 campo" : `Faltam ${missing} campos`}
+      {conflict ? (
+        <Conflict
+          onTake={() => choose(store.takeTheirs)}
+          onKeep={() => choose(session.keepMine)}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {missing > 0 && (
+            <Button variant="outline" onClick={onMissing} disabled={busy}>
+              {missing === 1 ? "Falta 1 campo" : `Faltam ${missing} campos`}
+            </Button>
+          )}
+          <Button
+            onClick={onPublish}
+            disabled={busy}
+            focusableWhenDisabled
+            className="aria-disabled:opacity-50 sm:ml-auto"
+          >
+            Salvar perfil
           </Button>
-        )}
-        <Button
-          onClick={onPublish}
-          disabled={busy}
-          focusableWhenDisabled
-          className="aria-disabled:opacity-50 sm:ml-auto"
-        >
-          Salvar perfil
-        </Button>
-        <DiscardDialog onDiscard={session.discard} disabled={busy} />
-      </div>
+          <DiscardDialog onDiscard={session.discard} disabled={busy} />
+        </div>
+      )}
       {session.actionError && (
         <Alert variant="destructive">
           <AlertDescription className="wrap-anywhere">{session.actionError}</AlertDescription>
         </Alert>
       )}
     </div>
+  );
+}
+
+/** Two drafts, and only the owner knows which one is wanted. */
+function Conflict({ onTake, onKeep }: { onTake: () => void; onKeep: () => void }) {
+  const alert = useRef<HTMLDivElement>(null);
+  const warning = useId();
+  useLayoutEffect(() => alert.current?.focus(), []);
+  return (
+    <Alert ref={alert} tabIndex={-1} variant="destructive">
+      <AlertDescription className="space-y-2">
+        <p>O rascunho mudou em outra aba ou em uma importação. O que você digitou por último ainda não foi salvo.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={onTake}>
+            Carregar a versão nova
+          </Button>
+          <Button variant="outline" onClick={onKeep} aria-describedby={warning}>
+            Ficar com a minha
+          </Button>
+          <p id={warning} className="text-muted-foreground">
+            Ficar com a sua apaga o que mudou lá.
+          </p>
+        </div>
+      </AlertDescription>
+    </Alert>
   );
 }

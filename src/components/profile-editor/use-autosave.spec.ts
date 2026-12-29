@@ -4,12 +4,12 @@ import { view } from "@/components/profile-editor/test-data";
 import { createAutosave } from "@/components/profile-editor/use-autosave";
 import { saveDraft, type ApiResult, type ProfileDraft, type ProfileDraftView } from "@/lib/api/browser";
 
-vi.mock("@/lib/api/browser", () => ({ saveDraft: vi.fn() }));
+vi.mock("@/lib/api/browser", () => ({ saveDraft: vi.fn(), getDraft: vi.fn() }));
 const save = vi.mocked(saveDraft);
 
 const answer = (draft: ProfileDraft, issues: ProfileDraftView["issues"] = []): ApiResult<ProfileDraftView> => ({
   ok: true,
-  data: { draft, issues },
+  data: { draft, issues, version: "v2" },
 });
 
 /** A save that answers only when told to. */
@@ -28,7 +28,7 @@ let stop: () => void;
 
 const type = (name: string) => store.dispatch({ type: "set", path: ["identity", "name"], value: name });
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-const sentName = (call: number) => save.mock.calls[call][0].profile.identity.name;
+const sentName = (call: number) => save.mock.calls[call][1].profile.identity.name;
 const leaving = () => {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
@@ -37,7 +37,7 @@ const leaving = () => {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  save.mockImplementation(async (draft) => answer(draft));
+  save.mockImplementation(async (_, draft) => answer(draft));
   store = createEditorStore(view());
   autosave = createAutosave(store);
   stop = autosave.watch();

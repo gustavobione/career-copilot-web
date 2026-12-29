@@ -70,17 +70,19 @@ export function startDraft(
   return result(api.POST("/profile-draft", { signal, body: { from } }));
 }
 
+/** Writes over `version`: if the draft is another one by now, the API answers CONFLICT. */
 export function saveDraft(
+  version: string,
   draft: ProfileDraft,
   signal?: AbortSignal,
 ): Promise<ApiResult<ProfileDraftView>> {
-  return result(api.PUT("/profile-draft", { signal, body: draft }));
+  return result(api.PUT("/profile-draft", { signal, body: { version, draft } }));
 }
 
 export function discardDraft(signal?: AbortSignal): Promise<ApiResult<unknown>> {
   return result(api.DELETE("/profile-draft", { signal }));
 }
 
-export function publishDraft(signal?: AbortSignal): Promise<ApiResult<Profile>> {
-  return result(api.POST("/profile-draft/publish", { signal }));
+export function publishDraft(version: string, signal?: AbortSignal): Promise<ApiResult<Profile>> {
+  return result(api.POST("/profile-draft/publish", { signal, body: { version } }));
 }
