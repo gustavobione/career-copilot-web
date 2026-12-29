@@ -44,6 +44,12 @@ export function useDraftChoice(page: PageDraft) {
       setLost(false);
       setPicked(null);
     },
+    /** There is one this screen did not know of; the next send adds to it unless chosen otherwise. */
+    found() {
+      setNewer(true);
+      setLost(false);
+      setPicked(null);
+    },
     gone() {
       setNewer(false);
       setLost(true);

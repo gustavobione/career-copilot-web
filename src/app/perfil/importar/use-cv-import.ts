@@ -6,6 +6,7 @@ import { textError, useCvFiles, type ReadFile } from "@/app/perfil/importar/use-
 import { useDraftChoice, type PageDraft } from "@/app/perfil/importar/use-draft-choice";
 import { useHiddenTerms } from "@/app/perfil/importar/use-hidden-terms";
 import {
+  getDraft,
   importCv,
   startDraft,
   type ApiError,
@@ -16,6 +17,7 @@ import {
 const MAX_FILE_NAME = 200;
 const GONE =
   "A revisão em andamento não existe mais: ela foi salva ou descartada. Escolha de novo onde colocar os CVs.";
+const FOUND = "Há um rascunho em revisão que esta tela ainda não tinha visto. Escolha de novo onde colocar os CVs.";
 
 export type Step = "choose" | "review" | "send";
 
@@ -91,6 +93,22 @@ export function useCvImport(page: PageDraft) {
     setAnnouncement("Preparando o rascunho…");
     let failure = "";
     try {
+      // The screen may be older than a review started elsewhere: starting would erase it.
+      if (!draft.hasDraft) {
+        const current = await getDraft(signal);
+        if (current.ok) {
+          draft.found();
+          backToChoose(FOUND);
+          return false;
+        }
+        const missing = current.kind === "error" && current.error.code === "NOT_FOUND";
+        // One that cannot be read was already announced as going to be replaced.
+        if (!missing && !(draft.unreadable && current.kind === "error")) {
+          abandon(reason(current));
+          setAnnouncement("");
+          return false;
+        }
+      }
       const result = await startDraft(source, signal);
       if (!result.ok) failure = reason(result);
     } catch {
@@ -117,13 +135,18 @@ export function useCvImport(page: PageDraft) {
         .filter((file) => file.status !== "done")
         .map((file) => ({ ...file, status: "pending", sendError: "" })),
     );
+    backToChoose(GONE);
+  }
+
+  /** What was known about the review was wrong: the owner chooses again, told why. */
+  function backToChoose(why: string) {
     setQueue([]);
     setStop(null);
     setRunning(false);
     setStep("choose");
     cvFiles.clearTermMessage();
-    setGone(GONE);
-    setAnnouncement(GONE);
+    setGone(why);
+    setAnnouncement(why);
     router.refresh();
   }
 

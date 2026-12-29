@@ -9,6 +9,7 @@ import {
   readCvPdf,
   removeHiddenTerm,
   startDraft,
+  getDraft,
   type ApiResult,
   type ApiError,
   type CvText,
@@ -22,6 +23,7 @@ vi.mock("@/lib/api/browser", () => ({
   readCvPdf: vi.fn(),
   importCv: vi.fn(),
   startDraft: vi.fn(),
+  getDraft: vi.fn(),
 }));
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -30,6 +32,7 @@ const status = vi.mocked(getLlmStatus);
 const read = vi.mocked(readCvPdf);
 const send = vi.mocked(importCv);
 const start = vi.mocked(startDraft);
+const current = vi.mocked(getDraft);
 const stored = vi.mocked(getHiddenTerms);
 const takeBack = vi.mocked(removeHiddenTerm);
 
@@ -111,6 +114,7 @@ beforeEach(() => {
   status.mockResolvedValue(connected);
   read.mockImplementation(async (file) => ({ ok: true, data: cvText(file.name) }));
   start.mockResolvedValue(done);
+  current.mockResolvedValue(failure("NOT_FOUND", "Nenhum rascunho em andamento.", 404));
   send.mockResolvedValue(done);
   stored.mockResolvedValue(termList());
   takeBack.mockResolvedValue({ ok: true, data: undefined });
@@ -837,6 +841,28 @@ describe("rascunho que não dá para ler", () => {
     await user.click(await screen.findByRole("button", { name: "Importar outros PDFs" }));
     expect(joinOption()).toBeChecked();
     expect(screen.getByRole("link", { name: "Continuar a revisão" })).toBeInTheDocument();
+  });
+});
+
+describe("um rascunho que a tela não tinha visto", () => {
+  it("não é substituído: a escolha volta", async () => {
+    const { user } = await review(["qa.pdf"], { hasProfile: true });
+    current.mockResolvedValue(done);
+    await user.click(sendButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("ainda não tinha visto");
+    expect(start).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(joinOption()).toBeChecked();
+    expect(heading("Escolher os CVs")).toHaveFocus();
+  });
+
+  it("sem saber se há um, nada começa", async () => {
+    const { user } = await review();
+    current.mockResolvedValue({ ok: false, kind: "offline" });
+    await user.click(sendButton());
+    expect(await screen.findByText("A API não está rodando.")).toBeInTheDocument();
+    expect(start).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 });
 
