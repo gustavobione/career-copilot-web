@@ -223,3 +223,22 @@ describe("itens no CV, agrupados como no PDF", () => {
     expect(cvGroups()).toEqual(["QA, Nimbus", "Dev, Acme", "Loja"]);
   });
 });
+
+describe("item sem texto em inglês", () => {
+  const marked = () => screen.queryAllByText("Sem texto em inglês").map((mark) => mark.parentElement!.querySelector("[data-text]")!.textContent);
+
+  it("numa versão em inglês é marcado, dentro e fora dela", async () => {
+    const draft = partial();
+    draft.profile.variants[0].lang = "en";
+    draft.profile.experiences[0].bullets[0].translations.en.text = "First item";
+    draft.profile.variants[0].bulletIds.push("apagado");
+    await open(view(draft));
+    // Not nimbus-1, which has it, nor the one that is gone.
+    expect(marked().sort()).toEqual(["Texto acme-1", "Texto loja-1", "Texto nimbus-2"]);
+  });
+
+  it("numa versão em português não há marca", async () => {
+    await open();
+    expect(marked()).toEqual([]);
+  });
+});

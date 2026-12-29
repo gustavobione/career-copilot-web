@@ -41,7 +41,11 @@ function ItemText({ id, lang }: { id: string; lang: string }) {
     if (!item) return "Item que não existe mais";
     return (lang === "en" && item.en) || item.text || "Item sem texto";
   });
-  return <ItemLines text={text} />;
+  const noEnglish = useSlice((state) => {
+    const item = state.draft && itemsById(state.draft.profile).get(id);
+    return lang === "en" && !!item && !item.en;
+  });
+  return <ItemLines text={text} noEnglish={noEnglish} />;
 }
 
 function OriginName({ source, index }: { source: Source; index: number }) {
