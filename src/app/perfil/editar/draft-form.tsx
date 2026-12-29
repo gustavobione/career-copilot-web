@@ -9,6 +9,7 @@ import { LanguagesSection } from "@/components/profile-editor/languages-section"
 import { ProjectsSection } from "@/components/profile-editor/projects-section";
 import { SkillsSection } from "@/components/profile-editor/skills-section";
 import { TargetsSection } from "@/components/profile-editor/targets-section";
+import { VariantsSection } from "@/components/profile-editor/variants-section";
 
 // One element for good: the form rendering again does not render the sections.
 // A new section goes here, in the profile's order.
@@ -21,6 +22,7 @@ const SECTIONS = (
     <SkillsSection />
     <EducationSection />
     <LanguagesSection />
+    <VariantsSection />
   </>
 );
 
