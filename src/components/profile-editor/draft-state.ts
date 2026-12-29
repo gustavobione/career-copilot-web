@@ -10,7 +10,8 @@ export type DraftAction =
   | { type: "set"; path: Path; value: unknown }
   | { type: "add"; list: ListPath; item: unknown }
   | { type: "remove"; list: ListPath; index: number }
-  | { type: "move"; list: ListPath; index: number; by: -1 | 1 }
+  /** Swaps two positions, which need not be neighbours. */
+  | { type: "move"; list: ListPath; index: number; by: number }
   /** Also updates the bullets and variants that name the skill. */
   | { type: "renameSkill"; index: number; name: string }
   | { type: "dismissNote"; id: string };

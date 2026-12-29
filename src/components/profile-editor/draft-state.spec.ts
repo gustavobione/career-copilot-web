@@ -169,3 +169,10 @@ describe("notas de itens com o mesmo id", () => {
     expect(next.notes.map((note) => note.id)).toEqual(["a"]);
   });
 });
+
+it("mover pode trocar duas posições que não são vizinhas", () => {
+  const draft = sampleDraft();
+  const list = ["variants", 0, "bulletIds"];
+  const next = draftReducer(draft, { type: "move", list, index: 3, by: -3 });
+  expect(next.profile.variants[0].bulletIds).toEqual(["nimbus-2", "acme-1", "loja-1", "nimbus-1"]);
+});

@@ -1,11 +1,8 @@
-/** An item as a row of a version: its text, and where it comes from. */
-export function ItemLines({ text, origin }: { text: string; origin: string }) {
+/** The text of an item, as a row of a version shows it. */
+export function ItemLines({ text }: { text: string }) {
   return (
-    <>
-      <p data-text className="wrap-anywhere">
-        {text}
-      </p>
-      {origin && <p className="text-muted-foreground wrap-anywhere">{origin}</p>}
-    </>
+    <p data-text className="wrap-anywhere">
+      {text}
+    </p>
   );
 }

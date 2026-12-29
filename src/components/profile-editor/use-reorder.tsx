@@ -12,14 +12,17 @@ export function useReorder(list: ListPath, moved: string) {
   const { store } = useEditor();
   const [said, setSaid] = useState("");
 
-  function move(index: number, by: -1 | 1, button: HTMLElement) {
+  /** `places` are the positions of the group, when the list is shown in groups: it moves inside it. */
+  function move(at: number, by: -1 | 1, button: HTMLElement, places?: number[]) {
+    const length = () => (valueAt(store.get().draft?.profile, list) as unknown[]).length;
+    const index = places ? places[at] : at;
+    const other = places ? places[at + by] : at + by;
     const row = button.closest<HTMLElement>("[data-item]")!;
-    flushSync(() => store.dispatch({ type: "move", list, index, by }));
+    flushSync(() => store.dispatch({ type: "move", list, index, by: other - index }));
     const same = row.querySelector<HTMLButtonElement>(`[data-move="${by}"]`);
     // At the end of the list, the button that moved it there is off.
     (same?.disabled ? row.querySelector<HTMLButtonElement>(`[data-move="${-by}"]`) : same)?.focus();
-    const total = (valueAt(store.get().draft?.profile, list) as unknown[]).length;
-    setSaid(`${moved} para a posição ${index + by + 1} de ${total}.`);
+    setSaid(`${moved} para a posição ${at + by + 1} de ${places?.length ?? length()}.`);
   }
 
   const announcement = (

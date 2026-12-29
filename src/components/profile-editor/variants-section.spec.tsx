@@ -10,7 +10,12 @@ const cards = () => [...document.querySelectorAll<HTMLDetailsElement>('details[d
 const list = (name: string) => screen.getByRole("list", { name });
 const rows = (name: string) => within(list(name)).queryAllByRole("listitem");
 const texts = (name: string) => rows(name).map((row) => row.querySelector("[data-text]")!.textContent);
-const inCv = "Itens no CV";
+/** The items of the version, in all their groups. */
+const inCv = () => screen.getByRole("group", { name: "Itens no CV" });
+const cvTexts = () => [...inCv().querySelectorAll("[data-text]")].map((text) => text.textContent);
+const cvGroups = () => within(inCv()).queryAllByRole("heading", { level: 5 }).map((heading) => heading.textContent);
+/** The items of one experience or project in the version. */
+const group = (name: string) => rows(`No CV ${name}`);
 
 /** An English version with nimbus-2 left out. */
 function partial() {
@@ -23,7 +28,7 @@ function partial() {
 async function open(initial = view(partial())) {
   const rendered = renderEditor(<VariantsSection />, initial);
   cards()[0].open = true;
-  await screen.findByRole("list", { name: inCv });
+  await screen.findByRole("group", { name: "Itens no CV" });
   const ids = () => rendered.profile().variants[0].bulletIds;
   return { ...rendered, ids };
 }
@@ -37,7 +42,7 @@ describe("versões de CV", () => {
       expect(document.querySelector(`[data-path="variants.0.${path}"]`)).not.toBeNull();
     }
     cards()[0].open = true;
-    await screen.findByRole("list", { name: inCv });
+    await screen.findByRole("group", { name: "Itens no CV" });
     cards()[0].open = false;
     await waitFor(() => expect(screen.queryByRole("button", { name: /Tirar/ })).not.toBeInTheDocument());
   });
@@ -58,14 +63,15 @@ describe("versões de CV", () => {
     });
   });
 
-  it("mostra os itens em ordem com a origem, e os de fora por experiência", async () => {
+  it("mostra os itens agrupados como no PDF, e os de fora na mesma ordem", async () => {
     await open();
-    expect(texts(inCv)).toEqual(["Texto nimbus-1", "Texto acme-1", "Texto loja-1"]);
-    expect(rows(inCv)[0]).toHaveTextContent("QA, Nimbus");
-    expect(rows(inCv)[2]).toHaveTextContent("Loja");
-    expect(screen.getByRole("heading", { name: "QA, Nimbus" })).toBeInTheDocument();
+    expect(cvGroups()).toEqual(["QA, Nimbus", "Dev, Acme", "Loja"]);
+    expect(cvTexts()).toEqual(["Texto nimbus-1", "Texto acme-1", "Texto loja-1"]);
+    // The name is the heading, not said again in each row.
+    expect(group("QA, Nimbus")[0]).not.toHaveTextContent("Nimbus,");
+    expect(group("QA, Nimbus")[0]).not.toHaveTextContent("QA, Nimbus");
     expect(texts("QA, Nimbus")).toEqual(["Texto nimbus-2"]);
-    expect(screen.queryByRole("heading", { name: "Dev, Acme" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Dev, Acme" })).not.toBeInTheDocument();
   });
 
   it("numa versão em inglês mostra o texto em inglês quando há", async () => {
@@ -73,35 +79,11 @@ describe("versões de CV", () => {
     draft.profile.variants[0].lang = "en";
     draft.profile.experiences[0].bullets[0].translations.en.text = "English nimbus-1";
     const { store } = await open(view(draft));
-    expect(texts(inCv).slice(0, 2)).toEqual(["English nimbus-1", "Texto acme-1"]);
+    expect(cvTexts().slice(0, 2)).toEqual(["English nimbus-1", "Texto acme-1"]);
     act(() =>
       store.dispatch({ type: "set", path: ["experiences", 1, "bullets", 0, "text"], value: "Outro texto" }),
     );
-    expect(texts(inCv)[1]).toBe("Outro texto");
-  });
-
-  it("mover muda a ordem no CV, mantém o foco e avisa", async () => {
-    const { user, ids } = await open();
-    await user.click(within(rows(inCv)[1]).getByRole("button", { name: "Subir item 2" }));
-    expect(ids()).toEqual(["acme-1", "nimbus-1", "loja-1"]);
-    expect(within(rows(inCv)[0]).getByRole("button", { name: "Descer item 1" })).toHaveFocus();
-    expect(screen.getByText("Item movido para a posição 1 de 3.")).toHaveAttribute("role", "status");
-    await user.keyboard("{Enter}");
-    expect(within(rows(inCv)[1]).getByRole("button", { name: "Descer item 2" })).toHaveFocus();
-  });
-
-  it("tirar e colocar, com o foco no próximo ou na lista", async () => {
-    const { user, ids } = await open();
-    await user.click(within(rows(inCv)[0]).getByRole("button", { name: "Tirar item 1" }));
-    expect(ids()).toEqual(["acme-1", "loja-1"]);
-    expect(within(rows(inCv)[0]).getByRole("button", { name: "Tirar item 1" })).toHaveFocus();
-    await user.click(within(rows("QA, Nimbus")[0]).getByRole("button", { name: "Colocar" }));
-    expect(ids()).toEqual(["acme-1", "loja-1", "nimbus-1"]);
-    const put = within(rows("QA, Nimbus")[0]).getByRole("button", { name: "Colocar" });
-    expect(put).toHaveFocus();
-    expect(put).toHaveAccessibleDescription("Texto nimbus-2");
-    await user.click(put);
-    expect(screen.getByRole("group", { name: "Itens deste CV" })).toHaveFocus();
+    expect(cvTexts()[1]).toBe("Outro texto");
   });
 
   it("marca e ordena skills, agrupando por categoria as de fora", async () => {
@@ -150,5 +132,94 @@ describe("versões de CV", () => {
     expect(dialog.getByRole("heading")).toHaveTextContent("Remover a versão de CV QA PT?");
     await user.click(dialog.getByRole("button", { name: "Remover" }));
     expect(profile().variants.map((each) => each.id)).toEqual(["cv-1"]);
+  });
+});
+
+/** Two experiences with their items interleaved, and a project before both. */
+function interleaved() {
+  const draft = sampleDraft();
+  const [nimbus, acme] = draft.profile.experiences;
+  acme.bullets.push({ ...acme.bullets[0], id: "acme-2", text: "Texto acme-2" });
+  draft.profile.variants[0].bulletIds = ["loja-1", "acme-1", "nimbus-1", "acme-2", "nimbus-2"];
+  // Older than the other one and first in the profile: the start decides.
+  draft.profile.experiences = [acme, nimbus];
+  return draft;
+}
+
+describe("itens no CV, agrupados como no PDF", () => {
+  const button = (name: string, row: number, label: string) =>
+    within(group(name)[row]).getByRole("button", { name: label });
+  const said = () => screen.getByText(/movido para a posição/);
+
+  it("ordena as experiências pela data de início, a mais recente primeiro, e os projetos depois", async () => {
+    const { store, ids } = await open(view(interleaved()));
+    expect(cvGroups()).toEqual(["QA, Nimbus", "Dev, Acme", "Loja"]);
+    expect(cvTexts()).toEqual(["nimbus-1", "nimbus-2", "acme-1", "acme-2", "loja-1"].map((id) => `Texto ${id}`));
+    // Only what is shown: the version keeps its own list.
+    expect(ids()).toEqual(["loja-1", "acme-1", "nimbus-1", "acme-2", "nimbus-2"]);
+    // The same start: the order of the profile, where Acme comes first.
+    act(() => store.dispatch({ type: "set", path: ["experiences", 1, "start"], value: "2022-01" }));
+    expect(cvGroups()).toEqual(["Dev, Acme", "QA, Nimbus", "Loja"]);
+  });
+
+  it("sobe e desce só dentro do grupo, passando por cima dos itens de outro", async () => {
+    const { user, ids } = await open(view(interleaved()));
+    expect(button("QA, Nimbus", 0, "Subir item 1")).toBeDisabled();
+    expect(button("QA, Nimbus", 1, "Descer item 2")).toBeDisabled();
+    expect(button("Dev, Acme", 0, "Subir item 1")).toBeDisabled();
+    expect(button("Loja", 0, "Descer item 1")).toBeDisabled();
+
+    await user.click(button("QA, Nimbus", 1, "Subir item 2"));
+    expect(ids()).toEqual(["loja-1", "acme-1", "nimbus-2", "acme-2", "nimbus-1"]);
+    expect(texts("No CV QA, Nimbus")).toEqual(["Texto nimbus-2", "Texto nimbus-1"]);
+    expect(texts("No CV Dev, Acme")).toEqual(["Texto acme-1", "Texto acme-2"]);
+    expect(said()).toHaveTextContent("Item movido para a posição 1 de 2.");
+    expect(button("QA, Nimbus", 0, "Descer item 1")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(button("QA, Nimbus", 1, "Subir item 2")).toHaveFocus();
+
+    await user.click(button("Dev, Acme", 0, "Descer item 1"));
+    expect(ids()).toEqual(["loja-1", "acme-2", "nimbus-1", "acme-1", "nimbus-2"]);
+    expect(said()).toHaveTextContent("Item movido para a posição 2 de 2.");
+    expect(button("Dev, Acme", 1, "Subir item 2")).toHaveFocus();
+  });
+
+  it("um id que não existe mais fica num último grupo, só com Tirar", async () => {
+    const draft = interleaved();
+    draft.profile.variants[0].bulletIds.unshift("apagado");
+    const { user, ids } = await open(view(draft));
+    expect(cvGroups()).toEqual(["QA, Nimbus", "Dev, Acme", "Loja", "Itens que não existem mais"]);
+    const [gone] = group("Itens que não existem mais");
+    expect(within(gone).getAllByRole("button").map((each) => each.textContent)).toEqual(["Tirar"]);
+    await user.click(within(gone).getByRole("button", { name: "Tirar item 1" }));
+    expect(ids()).not.toContain("apagado");
+    expect(cvGroups()).not.toContain("Itens que não existem mais");
+  });
+
+  it("depois de Tirar, o foco vai ao próximo da tela, mesmo em outro grupo", async () => {
+    const { user } = await open(view(interleaved()));
+    await user.click(button("QA, Nimbus", 1, "Tirar item 2"));
+    expect(button("Dev, Acme", 0, "Tirar item 1")).toHaveFocus();
+    // The last of its group: the group goes away.
+    await user.click(button("Dev, Acme", 0, "Tirar item 1"));
+    await user.click(button("Dev, Acme", 0, "Tirar item 1"));
+    expect(cvGroups()).toEqual(["QA, Nimbus", "Loja"]);
+    expect(button("Loja", 0, "Tirar item 1")).toHaveFocus();
+    await user.click(button("Loja", 0, "Tirar item 1"));
+    expect(screen.getByRole("group", { name: "Itens deste CV" })).toHaveFocus();
+  });
+
+  it("Colocar põe no fim do grupo, com o foco no próximo de fora", async () => {
+    const draft = interleaved();
+    draft.profile.variants[0].bulletIds = ["acme-1", "loja-1"];
+    const { user, ids } = await open(view(draft));
+    expect(texts("QA, Nimbus")).toEqual(["Texto nimbus-1", "Texto nimbus-2"]);
+    await user.click(within(rows("QA, Nimbus")[1]).getByRole("button", { name: "Colocar" }));
+    // The next one outside is of another group.
+    expect(within(rows("Dev, Acme")[0]).getByRole("button", { name: "Colocar" })).toHaveFocus();
+    await user.click(within(rows("QA, Nimbus")[0]).getByRole("button", { name: "Colocar" }));
+    expect(ids()).toEqual(["acme-1", "loja-1", "nimbus-2", "nimbus-1"]);
+    expect(texts("No CV QA, Nimbus")).toEqual(["Texto nimbus-2", "Texto nimbus-1"]);
+    expect(cvGroups()).toEqual(["QA, Nimbus", "Dev, Acme", "Loja"]);
   });
 });
