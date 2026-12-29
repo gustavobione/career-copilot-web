@@ -3,7 +3,7 @@
 [![CI](https://github.com/gustavobione/career-copilot-web/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gustavobione/career-copilot-web/actions/workflows/ci.yml)
 
 Estas são as telas da ferramenta que estou construindo para organizar a minha busca por vagas e freelas.
-Hoje dá para importar e exportar o meu perfil profissional e abrir o CV em PDF. As outras telas ainda são uma maquete navegável, que mostra o que está planejado.
+Hoje dá para importar os meus CVs em PDF, revisar e editar o perfil e abrir cada versão de CV em PDF. As outras telas ainda são uma maquete navegável, que mostra o que está planejado.
 
 API: [career-copilot-api](https://github.com/gustavobione/career-copilot-api)
 
@@ -11,8 +11,8 @@ API: [career-copilot-api](https://github.com/gustavobione/career-copilot-api)
 
 | Tela | Para quê | Marco | Situação |
 |---|---|---|---|
-| Perfil | Resumo do perfil, com importação e exportação em YAML | M1 | Funciona |
-| CVs | Variantes do CV, em PDF e HTML | M1 | Funciona |
+| Perfil | Resumo do perfil, importação de CVs em PDF, revisão e edição, YAML | M1 | Funciona |
+| CVs | Versões de CV, em PDF e HTML | M1 | Funciona |
 | Hoje | Follow-ups vencidos, melhores vagas novas, post da semana | M3 | Maquete |
 | Radar | Vagas e freelas encontrados, com nota de aderência | M2 · M5 | Maquete |
 | Oportunidade | Nota, melhor CV, CV adaptado, carta ou proposta para copiar | M2 · M4 | Maquete |
@@ -47,4 +47,4 @@ Claro, escuro ou do sistema, pelo botão no topo. As cores ficam em `src/app/glo
 
 - **Tipos gerados a partir da API.** O cliente usa o OpenAPI dela. Se uma rota muda e eu gero os tipos de novo, a checagem de tipos aponta o que quebrou.
 - **Erro explicado na própria tela.** Com a API desligada ou um YAML recusado, a tela diz o que aconteceu, sem cair em uma página de erro.
-- **Meus dados não saem do computador.** A web fala só com a API local, e `npm run dev` escuta apenas em `127.0.0.1`.
+- **Meus dados ficam no computador, com uma exceção.** A web fala só com a API local, e `npm run dev` escuta apenas em `127.0.0.1`. Quando eu peço para importar um CV, o texto dele vai ao Claude, com os dados pessoais escondidos. Os detalhes estão em [o que sai do computador](https://github.com/gustavobione/career-copilot-api#o-que-sai-do-computador).
