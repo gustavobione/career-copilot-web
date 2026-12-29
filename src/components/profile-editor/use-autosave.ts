@@ -10,6 +10,7 @@ export function createAutosave(store: EditorStore) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inFlight: Promise<void> | null = null;
   let held = false;
+  let holds = 0;
 
   const unsaved = () => store.get().revision !== store.get().savedRevision;
   // After publishing or discarding, a late write would bring the draft back.
@@ -84,6 +85,11 @@ export function createAutosave(store: EditorStore) {
     while (inFlight) await inFlight;
   }
 
+  function release() {
+    held = false;
+    if (timer === undefined) save();
+  }
+
   return {
     /** Follows the changes of the store until the returned function is called. */
     watch() {
@@ -113,15 +119,18 @@ export function createAutosave(store: EditorStore) {
       guard();
       return !unsaved() && store.get().phase !== "gone";
     },
-    /** Stops sending, and waits for the call already made. */
+    /**
+     * Stops sending, and waits for the call already made. Returns what starts it again,
+     * which does nothing once another hold was asked for.
+     */
     async hold() {
+      const mine = ++holds;
       held = true;
       cancelTimer();
       await idle();
-    },
-    release() {
-      held = false;
-      if (timer === undefined) save();
+      return () => {
+        if (mine === holds) release();
+      };
     },
   };
 }

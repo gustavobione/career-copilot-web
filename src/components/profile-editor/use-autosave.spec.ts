@@ -158,20 +158,31 @@ describe("salvamento automático", () => {
   });
 
   it("soltar depois de segurar espera quem ainda está digitando", async () => {
-    await autosave.hold();
+    const release = await autosave.hold();
     type("Bia");
-    autosave.release();
+    release();
     expect(save).not.toHaveBeenCalled();
     await wait(800);
     expect(save).toHaveBeenCalledOnce();
   });
 
   it("soltar salva o que o tempo já venceu", async () => {
-    await autosave.hold();
+    const release = await autosave.hold();
     type("Bia");
     await wait(800);
     expect(save).not.toHaveBeenCalled();
-    autosave.release();
+    release();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("quem segurou antes não solta o que outro segurou depois", async () => {
+    const first = await autosave.hold();
+    const second = await autosave.hold();
+    type("Bia");
+    await wait(800);
+    first();
+    expect(save).not.toHaveBeenCalled();
+    second();
     expect(save).toHaveBeenCalledOnce();
   });
 

@@ -46,20 +46,22 @@ export function useEditorSession(page: EditorPage) {
 
     async function reload() {
       if (busy()) return;
-      await autosave.hold();
+      const release = await autosave.hold();
       try {
         // A publish or a discard may have begun while the save in flight ended.
         if (!hidden && !busy()) await readAgain();
       } finally {
-        autosave.release();
+        release();
       }
     }
 
     async function readAgain() {
       const asked = store.get().phase;
+      const known = store.version();
       const result = await getDraft().catch(() => null);
       // Published or discarded meanwhile: the answer is about a draft that may be gone.
-      if (hidden || store.get().phase !== asked) return;
+      // Saved meanwhile: it is older than what is on the screen.
+      if (hidden || store.get().phase !== asked || store.version() !== known) return;
       const { draft, phase, revision, savedRevision } = store.get();
 
       if (result?.ok) {
@@ -179,7 +181,7 @@ export function useEditorSession(page: EditorPage) {
   async function discard() {
     setActionError("");
     store.patch({ phase: "discarding" });
-    await autosave.hold();
+    const release = await autosave.hold();
     const result = await discardDraft().catch(() => null);
     if (result?.ok) {
       setFailure(null);
@@ -187,7 +189,7 @@ export function useEditorSession(page: EditorPage) {
       return;
     }
     store.patch({ phase: "ready" });
-    autosave.release();
+    release();
     setActionError(result ? reason(result) : UNEXPECTED);
   }
 
