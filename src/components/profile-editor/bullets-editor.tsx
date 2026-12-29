@@ -1,7 +1,8 @@
 import { flushSync } from "react-dom";
 import { BulletSkills } from "@/components/profile-editor/bullet-skills";
+import { useIds } from "@/components/profile-editor/card-list";
 import { newId } from "@/components/profile-editor/draft-state";
-import { useEditor, useSlice } from "@/components/profile-editor/editor-store";
+import { useEditor } from "@/components/profile-editor/editor-store";
 import { EnglishLabel } from "@/components/profile-editor/english-label";
 import { FieldFrame } from "@/components/profile-editor/field";
 import { valueAt, type ListPath } from "@/components/profile-editor/paths";
@@ -14,11 +15,7 @@ import { Button } from "@/components/ui/button";
 /** The items of an experience or a project: `["experiences", 0, "bullets"]`. */
 export function BulletsEditor({ path }: { path: ListPath }) {
   const { store } = useEditor();
-  const ids = useSlice((state) =>
-    ((valueAt(state.draft?.profile, path) ?? []) as { id: string }[]).map((item) => item.id).join(" "),
-  )
-    .split(" ")
-    .filter(Boolean);
+  const ids = useIds(path);
   const { ref, remove } = useRemoval(path);
   const { move, announcement } = useReorder(path, "Item movido");
   const key = path.join(".");
