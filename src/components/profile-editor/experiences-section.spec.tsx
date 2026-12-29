@@ -103,7 +103,7 @@ describe("cartões de experiência", () => {
 
   it('o bloco "Inglês" abre quando ganha pendência ou nota, e não fecha sozinho', () => {
     const draft = sampleDraft();
-    draft.notes.push({ id: "note-9", itemId: "acme", field: "translations.en.role", message: "Outra tradução." });
+    draft.notes.push({ id: "note-9", list: "experiences", itemId: "acme", field: "translations.en.role", message: "Outra tradução." });
     const { store } = renderEditor(<ExperiencesSection />, view(draft));
     const english = (root: HTMLElement) =>
       [...root.querySelectorAll("details")].filter((each) => each.querySelector("summary")!.textContent === "Inglês");

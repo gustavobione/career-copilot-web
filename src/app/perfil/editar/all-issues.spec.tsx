@@ -50,21 +50,23 @@ const WITHOUT_A_FIELD = [
   "variants.0.id",
 ];
 
-/** The item and field of every note the merge writes. */
-const NOTES: [string, string][] = [
+type List = ProfileDraft["notes"][number]["list"];
+
+/** The list, item and field of every note the merge writes. */
+const NOTES: [List, string, string][] = [
   ...["company", "role", "context", "start", "end", "translations.en.role", "translations.en.context"].map(
-    (field): [string, string] => ["nimbus", field],
+    (field): [List, string, string] => ["experiences", "nimbus", field],
   ),
-  ...["text", "translations.en.text"].map((field): [string, string] => ["nimbus-1", field]),
-  ...["name", "url", "description", "translations.en.description"].map((field): [string, string] => ["loja", field]),
-  ...["name", "translations.en.name"].map((field): [string, string] => ["React", field]),
+  ...["text", "translations.en.text"].map((field): [List, string, string] => ["bullets", "nimbus-1", field]),
+  ...["name", "url", "description", "translations.en.description"].map((field): [List, string, string] => ["projects", "loja", field]),
+  ...["name", "translations.en.name"].map((field): [List, string, string] => ["skills", "React", field]),
   ...["institution", "course", "start", "end", "translations.en.course"].map(
-    (field): [string, string] => ["faculdade", field],
+    (field): [List, string, string] => ["education", "faculdade", field],
   ),
   ...["name", "level", "translations.en.name", "translations.en.level"].map(
-    (field): [string, string] => ["Inglês", field],
+    (field): [List, string, string] => ["languages", "Inglês", field],
   ),
-  ...["headline", "summary"].map((field): [string, string] => ["qa-pt", field]),
+  ...["headline", "summary"].map((field): [List, string, string] => ["variants", "qa-pt", field]),
 ];
 
 function full(): ProfileDraft {
@@ -75,8 +77,9 @@ function full(): ProfileDraft {
   draft.profile.skills[0].aliases = ["ReactJS"];
   draft.profile.experiences[1].bullets = [];
   draft.profile.variants.push({ ...draft.profile.variants[0], id: "vazia", bulletIds: [], skillNames: [] });
-  draft.notes = NOTES.map(([itemId, field], index) => ({
+  draft.notes = NOTES.map(([list, itemId, field], index) => ({
     id: `n${index}`,
+    list,
     itemId,
     field,
     message: `Nota ${index}.`,
@@ -113,8 +116,8 @@ describe("cada pendência e nota tem um lugar", () => {
   it('uma nota sem lugar aparece no topo com "Está certo"', async () => {
     const draft = sampleDraft();
     draft.notes = [
-      { id: "a", itemId: "sumiu", field: "company", message: "Primeira perdida." },
-      { id: "b", itemId: "nimbus-2", field: "salary", message: "Segunda perdida." },
+      { id: "a", list: "experiences", itemId: "sumiu", field: "company", message: "Primeira perdida." },
+      { id: "b", list: "bullets", itemId: "nimbus-2", field: "salary", message: "Segunda perdida." },
     ];
     server.draft = view(draft);
     const { user } = await setup();
@@ -128,6 +131,15 @@ describe("cada pendência e nota tem um lugar", () => {
     await user.click(within(unlisted()).getByRole("button", { name: "Está certo" }));
     expect(screen.queryByRole("list", { name: "Pendências sem campo nesta tela" })).not.toBeInTheDocument();
     expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("uma nota sem campo diz o nome do item da lista dela, mesmo com o id repetido", async () => {
+    const draft = sampleDraft();
+    draft.profile.education[0].id = "nimbus";
+    draft.notes = [{ id: "a", list: "education", itemId: "nimbus", field: "salary", message: "Perdida." }];
+    server.draft = view(draft);
+    await setup();
+    expect(within(unlisted()).getByRole("listitem").firstChild).toHaveTextContent("Formação 1: Perdida.");
   });
 
   it('"Está certo" tira só aquela nota', async () => {

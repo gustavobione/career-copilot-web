@@ -1,6 +1,6 @@
 import { valueAt } from "@/components/profile-editor/draft-state";
 import type { Issue } from "@/components/profile-editor/issues";
-import { languageKey } from "@/components/profile-editor/notes";
+import { languageKey, type NoteOwner } from "@/components/profile-editor/notes";
 import type { ProfileDraft } from "@/lib/api/browser";
 
 const LISTS: Record<string, string> = {
@@ -64,27 +64,28 @@ export function describeIssue({ path, message }: Issue, profile: ProfileDraft["p
   return `${words.filter(Boolean).join(", ")}: ${message}`;
 }
 
-/** The path of the item a note is about: its id, or the name of a skill or a language. */
-function itemPath({ experiences, projects, education, variants, skills, languages }: ProfileDraft["profile"], key: string) {
-  const lists = { experiences, projects, education, variants };
-  for (const [name, list] of Object.entries(lists)) {
-    const at = list.findIndex((item) => item.id === key);
-    if (at >= 0) return `${name}.${at}`;
-  }
-  for (const [name, list] of Object.entries({ experiences, projects })) {
-    for (const [at, parent] of list.entries()) {
-      const bullet = parent.bullets.findIndex((item) => item.id === key);
-      if (bullet >= 0) return `${name}.${at}.bullets.${bullet}`;
+/** The path of the item a note is about, in the list it says. */
+function itemPath(profile: ProfileDraft["profile"], { list, itemId }: NoteOwner) {
+  if (list === "bullets") {
+    for (const source of ["experiences", "projects"] as const) {
+      for (const [at, parent] of profile[source].entries()) {
+        const bullet = parent.bullets.findIndex((item) => item.id === itemId);
+        if (bullet >= 0) return `${source}.${at}.bullets.${bullet}`;
+      }
     }
+    return null;
   }
-  const skill = skills.findIndex((item) => item.name === key);
-  if (skill >= 0) return `skills.${skill}`;
-  const language = languages.findIndex((item) => languageKey(item) === key);
-  return language >= 0 ? `languages.${language}` : null;
+  const at =
+    list === "skills"
+      ? profile.skills.findIndex((item) => item.name === itemId)
+      : list === "languages"
+        ? profile.languages.findIndex((item) => languageKey(item) === itemId)
+        : profile[list].findIndex((item) => item.id === itemId);
+  return at >= 0 ? `${list}.${at}` : null;
 }
 
 /** A note with no field: the item by name, or the message alone when it is gone. */
-export function describeNote({ itemId, message }: { itemId: string; message: string }, profile: ProfileDraft["profile"]) {
-  const path = itemPath(profile, itemId);
-  return path ? describeIssue({ path, message }, profile) : message;
+export function describeNote(note: ProfileDraft["notes"][number], profile: ProfileDraft["profile"]) {
+  const path = itemPath(profile, note);
+  return path ? describeIssue({ path, message: note.message }, profile) : note.message;
 }

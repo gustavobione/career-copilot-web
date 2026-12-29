@@ -90,7 +90,7 @@ describe("lista de skills", () => {
 
   it('"Mais" guarda os apelidos e o nome em inglês, e abre quando há o que ver', async () => {
     const draft = sampleDraft();
-    draft.notes = [{ id: "n", itemId: "Git", field: "translations.en.name", message: "Outra tradução." }];
+    draft.notes = [{ id: "n", list: "skills", itemId: "Git", field: "translations.en.name", message: "Outra tradução." }];
     const { user, profile } = renderEditor(<SkillsSection />, view(draft));
     const more = (name: string) => screen.getByRole("listitem", { name }).querySelector("details")!;
     expect(more("React").open).toBe(false);

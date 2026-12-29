@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { noteTarget, valueAt, type Path } from "@/components/profile-editor/draft-state";
+import { isOf } from "@/components/profile-editor/notes";
 import { useEditor, useSlice, type EditorState } from "@/components/profile-editor/editor-store";
 import { ownsPath } from "@/components/profile-editor/issues";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ function notesAt({ draft }: EditorState, path: Path, list: boolean) {
   const target = draft && noteTarget(draft, path);
   const notes = target
     ? draft.notes.filter(
-        (note) => note.itemId === target.itemId && ownsPath(target.field, note.field, list),
+        (note) => isOf(note, target) && ownsPath(target.field, note.field, list),
       )
     : [];
   return JSON.stringify(notes.map(({ id, message }) => [id, message]));

@@ -97,12 +97,12 @@ export function sampleDraft(): ProfileDraft {
       ],
     },
     notes: [
-      { id: "note-1", itemId: "faculdade", field: "course", message: "Não achei este texto no PDF. Confira." },
-      { id: "note-2", itemId: "Inglês", field: "level", message: "Confira o nível." },
-      { id: "note-3", itemId: "nimbus-1", field: "text", message: "Confira o item." },
-      { id: "note-4", itemId: "React", field: "name", message: "Confira a skill." },
-      { id: "note-5", itemId: "nimbus", field: "company", message: "Confira a empresa." },
-      { id: "note-6", itemId: "qa-pt", field: "headline", message: "Confira o título." },
+      { id: "note-1", list: "education", itemId: "faculdade", field: "course", message: "Não achei este texto no PDF. Confira." },
+      { id: "note-2", list: "languages", itemId: "Inglês", field: "level", message: "Confira o nível." },
+      { id: "note-3", list: "bullets", itemId: "nimbus-1", field: "text", message: "Confira o item." },
+      { id: "note-4", list: "skills", itemId: "React", field: "name", message: "Confira a skill." },
+      { id: "note-5", list: "experiences", itemId: "nimbus", field: "company", message: "Confira a empresa." },
+      { id: "note-6", list: "variants", itemId: "qa-pt", field: "headline", message: "Confira o título." },
     ],
     files: [{ name: "qa.pdf", lang: "pt-BR", variantId: "qa-pt" }],
   };

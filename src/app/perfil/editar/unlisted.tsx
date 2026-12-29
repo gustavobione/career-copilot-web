@@ -5,7 +5,7 @@ import { describeIssue, describeNote } from "@/app/perfil/editar/describe-issue"
 import { covers, fieldsIn } from "@/app/perfil/editar/form-parts";
 import { useEditor, useSlice } from "@/components/profile-editor/editor-store";
 import { ownsPath } from "@/components/profile-editor/issues";
-import { noteTarget } from "@/components/profile-editor/notes";
+import { noteTarget, type NoteOwner } from "@/components/profile-editor/notes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { ProfileDraft } from "@/lib/api/browser";
@@ -15,13 +15,14 @@ type Line = { key: string; text: string; note?: string };
 /** The notes that some field on the screen shows. */
 function shownNotes(draft: ProfileDraft, fields: HTMLElement[]) {
   const byItem = new Map<string, ProfileDraft["notes"]>();
-  for (const note of draft.notes) byItem.set(note.itemId, [...(byItem.get(note.itemId) ?? []), note]);
+  const key = ({ list, itemId }: NoteOwner) => `${list} ${itemId}`;
+  for (const note of draft.notes) byItem.set(key(note), [...(byItem.get(key(note)) ?? []), note]);
   const shown = new Set<string>();
   if (byItem.size === 0) return shown;
   for (const field of fields) {
     const path = field.dataset.path!.split(".").map((key) => (/^\d+$/.test(key) ? Number(key) : key));
     const target = noteTarget(draft, path);
-    for (const note of (target && byItem.get(target.itemId)) ?? []) {
+    for (const note of (target && byItem.get(key(target))) ?? []) {
       if (ownsPath(target!.field, note.field, field.dataset.list !== undefined)) shown.add(note.id);
     }
   }

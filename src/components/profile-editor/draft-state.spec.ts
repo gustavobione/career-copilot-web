@@ -138,14 +138,14 @@ describe("renameSkill e dismissNote", () => {
 
 describe("noteTarget e newId", () => {
   it.each([
-    [["education", 0, "course"], ["faculdade", "course"]],
-    [["experiences", 0, "bullets", 0, "text"], ["nimbus-1", "text"]],
-    [["experiences", 0, "translations", "en", "role"], ["nimbus", "translations.en.role"]],
-    [["skills", 0, "name"], ["React", "name"]],
-    [["languages", 0, "translations", "en", "level"], ["Inglês", "translations.en.level"]],
+    [["education", 0, "course"], ["education", "faculdade", "course"]],
+    [["experiences", 0, "bullets", 0, "text"], ["bullets", "nimbus-1", "text"]],
+    [["experiences", 0, "translations", "en", "role"], ["experiences", "nimbus", "translations.en.role"]],
+    [["skills", 0, "name"], ["skills", "React", "name"]],
+    [["languages", 0, "translations", "en", "level"], ["languages", "Inglês", "translations.en.level"]],
     [["identity", "name"], null],
   ])("%j → %j", (path, target) => {
-    expect(noteTarget(draft(), path)).toEqual(target && { itemId: target[0], field: target[1] });
+    expect(noteTarget(draft(), path)).toEqual(target && { list: target[0], itemId: target[1], field: target[2] });
   });
 
   it("newId não repete nenhum id do rascunho", () => {
@@ -162,8 +162,8 @@ describe("notas de itens com o mesmo id", () => {
     // As the merge numbers them: a second experience at Nimbus, and the items of the first.
     draft.profile.experiences[1].id = "nimbus-2";
     draft.notes = [
-      { id: "a", itemId: "nimbus-2", field: "company", message: "Da experiência." },
-      { id: "b", itemId: "nimbus-2", field: "text", message: "Do item." },
+      { id: "a", list: "experiences", itemId: "nimbus-2", field: "company", message: "Da experiência." },
+      { id: "b", list: "bullets", itemId: "nimbus-2", field: "text", message: "Do item." },
     ];
     const next = draftReducer(draft, { type: "remove", list: ["experiences", 0, "bullets"], index: 1 });
     expect(next.notes.map((note) => note.id)).toEqual(["a"]);

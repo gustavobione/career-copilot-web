@@ -1,4 +1,4 @@
-import { dropNotes, languageKey, noteTarget } from "@/components/profile-editor/notes";
+import { dropNotes, isOf, languageKey, noteTarget, type NoteOwner } from "@/components/profile-editor/notes";
 import { valueAt, type ListPath, type Path } from "@/components/profile-editor/paths";
 import type { ProfileDraft } from "@/lib/api/browser";
 
@@ -75,14 +75,14 @@ function moveLanguageNotes(before: ProfileDraft, after: ProfileDraft, index: num
   const shared = (key: string) =>
     before.profile.languages.some((other, i) => i !== index && languageKey(other) === key);
   if (from === to || shared(from) || shared(to)) return after;
-  return renameNotes(after, from, to);
+  return renameNotes(after, { list: "languages", itemId: from }, to);
 }
 
-function renameNotes(draft: ProfileDraft, from: string, to: string): ProfileDraft {
-  if (!draft.notes.some((note) => note.itemId === from)) return draft;
+function renameNotes(draft: ProfileDraft, from: NoteOwner, to: string): ProfileDraft {
+  if (!draft.notes.some((note) => isOf(note, from))) return draft;
   return {
     ...draft,
-    notes: draft.notes.map((note) => (note.itemId === from ? { ...note, itemId: to } : note)),
+    notes: draft.notes.map((note) => (isOf(note, from) ? { ...note, itemId: to } : note)),
   };
 }
 
@@ -98,26 +98,26 @@ function remove(draft: ProfileDraft, path: ListPath, index: number): ProfileDraf
   );
   const top = path.length === 1 ? path[0] : undefined;
   /** What had notes, to take them along. */
-  const gone: [string, string][] = [];
+  const gone: NoteOwner[] = [];
 
   if (top === "experiences" || top === "projects") {
     const bulletIds = (removed as Profile["experiences"][number]).bullets.map((bullet) => bullet.id);
     next = dropFromVariants(next, "bulletIds", new Set(bulletIds));
-    gone.push([top, removed.id], ...bulletIds.map((id): [string, string] => ["bullets", id]));
+    gone.push({ list: top, itemId: removed.id }, ...bulletIds.map((id) => ({ list: "bullets" as const, itemId: id })));
   } else if (path.at(-1) === "bullets") {
     next = dropFromVariants(next, "bulletIds", new Set([removed.id]));
-    gone.push(["bullets", removed.id]);
+    gone.push({ list: "bullets", itemId: removed.id });
   } else if (top === "skills") {
     next = dropSkill(next, removed.name);
-    gone.push(["skills", removed.name]);
+    gone.push({ list: "skills", itemId: removed.name });
   } else if (top === "variants") {
     next = { ...next, files: next.files.filter((file) => file.variantId !== removed.id) };
-    gone.push(["variants", removed.id]);
+    gone.push({ list: "variants", itemId: removed.id });
   } else if (top === "education") {
-    gone.push(["education", removed.id]);
+    gone.push({ list: "education", itemId: removed.id });
   } else if (top === "languages") {
     const key = languageKey(removed);
-    if (!next.profile.languages.some((other) => languageKey(other) === key)) gone.push(["languages", key]);
+    if (!next.profile.languages.some((other) => languageKey(other) === key)) gone.push({ list: "languages", itemId: key });
   }
 
   const notes = dropNotes(next.notes, gone);
@@ -185,7 +185,7 @@ function renameSkill(draft: ProfileDraft, index: number, name: string): ProfileD
       return skillNames === variant.skillNames ? variant : { ...variant, skillNames };
     }),
   );
-  return renameNotes(next, old, name);
+  return renameNotes(next, { list: "skills", itemId: old }, name);
 }
 
 /** An id no item of the draft has, in the shape the profile takes. */

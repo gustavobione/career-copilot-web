@@ -486,6 +486,8 @@ export interface components {
             };
             notes: {
                 id: string;
+                /** @enum {string} */
+                list: "experiences" | "projects" | "bullets" | "skills" | "education" | "languages" | "variants";
                 itemId: string;
                 field: string;
                 message: string;
@@ -618,6 +620,8 @@ export interface components {
                 };
                 notes: {
                     id: string;
+                    /** @enum {string} */
+                    list: "experiences" | "projects" | "bullets" | "skills" | "education" | "languages" | "variants";
                     itemId: string;
                     field: string;
                     message: string;
