@@ -47,4 +47,4 @@ Claro, escuro ou do sistema, pelo botão no topo. As cores ficam em `src/app/glo
 
 - **Tipos gerados a partir da API.** O cliente usa o OpenAPI dela. Se uma rota muda e eu gero os tipos de novo, a checagem de tipos aponta o que quebrou.
 - **Erro explicado na própria tela.** Com a API desligada ou um YAML recusado, a tela diz o que aconteceu, sem cair em uma página de erro.
-- **Meus dados ficam no computador, com uma exceção.** A web fala só com a API local, e `npm run dev` escuta apenas em `127.0.0.1`. Quando eu peço para importar um CV, o texto dele vai ao Claude, com os dados pessoais escondidos. Os detalhes estão em [o que sai do computador](https://github.com/gustavobione/career-copilot-api#o-que-sai-do-computador).
+- **Meus dados ficam no computador, com uma exceção.** A web fala só com a API local, e `npm run dev` escuta apenas em `127.0.0.1`. Quando eu peço para importar um CV, o texto dele vai ao Claude, depois que a API esconde os dados pessoais que reconhece. Os detalhes estão em [o que sai do computador](https://github.com/gustavobione/career-copilot-api#o-que-sai-do-computador).
