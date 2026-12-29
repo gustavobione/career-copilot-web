@@ -55,7 +55,7 @@ describe("cartões de experiência", () => {
     expect(added).toMatchObject({ text: "", skills: [], translations: { en: { text: "" } } });
     expect(profile().variants[0].bulletIds).not.toContain(added.id);
     expect(item(0, 2).getByRole("textbox", { name: "Texto" })).toHaveFocus();
-    expect(card(0).getByText("Quais itens entram em cada CV, e em que ordem, você escolhe em Versões de CV.")).toBeInTheDocument();
+    expect(card(0).getByText("Um item novo não entra em nenhum CV sozinho: coloque e ordene em Versões de CV.")).toBeInTheDocument();
   });
 
   it("uma experiência nova começa aberta, com o foco no primeiro campo", async () => {
