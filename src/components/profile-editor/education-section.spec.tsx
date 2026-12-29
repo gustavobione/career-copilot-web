@@ -24,7 +24,7 @@ describe("formação", () => {
     const { profile } = renderEditor(<EducationSection />, view(undefined, [issue]));
     const end = item(1).getByLabelText("Fim");
     expect(end).toHaveValue("");
-    expect(end).toHaveAccessibleDescription("O CV só traz o ano (2024). Escolha o mês.");
+    expect(end).toHaveAccessibleDescription("Falta o mês de 2024.");
     expect(profile().education[0].end).toBe("2024");
     fireEvent.change(end, { target: { value: "2024-07" } });
     expect(profile().education[0].end).toBe("2024-07");

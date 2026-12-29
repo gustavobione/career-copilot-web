@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const YEAR = /O CV só traz o ano/;
+const YEAR = /Falta o mês/;
 const start = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Início" });
 
 function setup(value: string) {
@@ -67,7 +67,7 @@ describe("mês sem seletor no navegador", () => {
     await user.type(start(), "2025-0");
     expect(start()).toHaveValue("2025-0");
     expect(stored()).toBe("2024");
-    expect(screen.getByText(/só traz o ano \(2024\)/)).toBeInTheDocument();
+    expect(screen.getByText("Falta o mês de 2024.")).toBeInTheDocument();
     await user.type(start(), "3");
     expect(stored()).toBe("2025-03");
     expect(screen.queryByText(YEAR)).not.toBeInTheDocument();

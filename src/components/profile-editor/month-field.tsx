@@ -23,7 +23,7 @@ export function MonthField({ path, label, openLabel }: { path: Path; label: stri
   const issue = useSlice((state) => state.issues.some((other) => other.path === path.join(".")));
   const open = value === null;
   const typing = typed !== null && typed.over === value;
-  // A year the CV brought, not four digits on the way to a month.
+  // A year alone, from the CV or left there, not four digits on the way to a month.
   const draftYear = /^\d{4}$/.test(value ?? "") && !(typing && typed.text === value);
 
   function type(text: string) {
@@ -34,7 +34,7 @@ export function MonthField({ path, label, openLabel }: { path: Path; label: stri
   }
 
   let message: string | undefined;
-  if (draftYear) message = `O CV só traz o ano (${value}). Escolha o mês.`;
+  if (draftYear) message = `Falta o mês de ${value}.`;
   // The server's words for a half typed month say nothing to the owner.
   else if (textBox && issue && value && !MONTH.test(value)) message = "Use o formato AAAA-MM.";
 
