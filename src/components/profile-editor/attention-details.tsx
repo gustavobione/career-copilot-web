@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { cn } from "cn";
 import { useSlice } from "@/components/profile-editor/editor-store";
 import { countPending } from "@/components/profile-editor/issues";
 import { countNotes } from "@/components/profile-editor/notes";
@@ -12,11 +13,13 @@ export function AttentionDetails({
   item,
   parts,
   label,
+  className,
   children,
 }: {
   item: Path;
   parts: string[];
   label: string;
+  className?: string;
   children: ReactNode;
 }) {
   const wanting = useSlice((state) =>
@@ -37,7 +40,7 @@ export function AttentionDetails({
   }, [wanting]);
 
   return (
-    <details ref={details} className="rounded-lg ring-1 ring-foreground/10">
+    <details ref={details} className={cn("rounded-lg ring-1 ring-foreground/10", className)}>
       <summary className="cursor-pointer rounded-lg px-3 py-2 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         {label}
       </summary>

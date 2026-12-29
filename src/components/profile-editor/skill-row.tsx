@@ -33,30 +33,34 @@ export function SkillRow({ index, hidden, onRemove }: { index: number; hidden: b
 
   return (
     <li data-item="skills" hidden={hidden} aria-label={name} className="space-y-2 rounded-lg p-3 ring-1 ring-foreground/10">
-      <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-        <SkillNameField index={index} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+        <div className="col-span-2 sm:col-span-1">
+          <SkillNameField index={index} />
+        </div>
         <SelectField path={[...item, "category"]} label="Categoria" options={SKILL_CATEGORIES} />
         <SelectField path={[...item, "level"]} label="Nível" options={SKILL_LEVELS} />
       </div>
-      <AttentionDetails item={item} parts={MORE} label="Mais">
-        <TextList path={[...item, "aliases"]} label="Apelidos" addLabel="Adicionar apelido" />
-        <Field path={[...item, "translations", "en", "name"]} label={<EnglishLabel of="Skill" />} lang="en" />
-      </AttentionDetails>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`Remover ${name}`}
-          aria-describedby={used ? usedId : undefined}
-          onClick={onRemove}
-        >
-          Remover
-        </Button>
-        {used && (
-          <p id={usedId} className="text-muted-foreground">
-            {used}
-          </p>
-        )}
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+        <AttentionDetails item={item} parts={MORE} label="Mais" className="open:basis-full">
+          <TextList path={[...item, "aliases"]} label="Apelidos" addLabel="Adicionar apelido" />
+          <Field path={[...item, "translations", "en", "name"]} label={<EnglishLabel of="Skill" />} lang="en" />
+        </AttentionDetails>
+        <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Remover ${name}`}
+            aria-describedby={used ? usedId : undefined}
+            onClick={onRemove}
+          >
+            Remover
+          </Button>
+          {used && (
+            <p id={usedId} className="text-muted-foreground">
+              {used}
+            </p>
+          )}
+        </div>
       </div>
     </li>
   );
