@@ -100,7 +100,8 @@ describe("a resposta de um salvamento se perde", () => {
     expect(screen.queryByText(UPDATED)).not.toBeInTheDocument();
     expect(onServer()).toMatchObject({ name: "Ana Exemplo!", location: location().getAttribute("value") });
     expect(name()).toHaveValue("Ana Exemplo!");
-  });
+    // Two saves and their waits take 3 s alone: the whole suite can pass the default 5 s.
+  }, 15_000);
 
   it("voltar à tela também", async () => {
     loseTheAnswer();
