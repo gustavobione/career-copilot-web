@@ -101,9 +101,8 @@ export function createAutosave(store: EditorStore) {
     },
     release() {
       held = false;
-      save();
+      if (timer === undefined) save();
     },
-    idle,
   };
 }
 

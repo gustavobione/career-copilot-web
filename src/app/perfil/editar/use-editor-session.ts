@@ -44,8 +44,10 @@ export function useEditorSession(page: EditorPage) {
       if (busy()) return;
       await autosave.hold();
       if (hidden) return;
+      const asked = store.get().phase;
       const result = await getDraft().catch(() => null);
-      if (hidden || busy()) return;
+      // Published or discarded meanwhile: the answer is about a draft that may be gone.
+      if (hidden || store.get().phase !== asked) return;
       const { draft, phase, revision, savedRevision } = store.get();
       const unsaved = revision !== savedRevision;
 
@@ -88,7 +90,9 @@ export function useEditorSession(page: EditorPage) {
     const result = await startDraft("PROFILE").catch(() => null);
     if (result?.ok) {
       setPublished(false);
-      store.load(result.data);
+      // The button goes away with the empty screen: on to the first field.
+      flushSync(() => store.load(result.data));
+      document.querySelector<HTMLElement>('[data-path="identity.name"]')?.focus();
     } else setActionError(result ? reason(result) : UNEXPECTED);
   }
 

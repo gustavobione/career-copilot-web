@@ -1,10 +1,12 @@
+import { useRef } from "react";
 import { DiscardDialog } from "@/app/perfil/editar/discard-dialog";
 import type { EditorSession } from "@/app/perfil/editar/use-editor-session";
 import { useSlice } from "@/components/profile-editor/editor-store";
 import { Button } from "@/components/ui/button";
 
 const SAVE_STATES = {
-  idle: "",
+  // Nothing changed since the draft was read.
+  idle: "Rascunho salvo",
   saving: "Salvando…",
   saved: "Rascunho salvo",
   failed: "Não consegui salvar",
@@ -25,14 +27,23 @@ export function EditorHeader({
   const phase = useSlice((state) => state.phase);
   const missing = useSlice((state) => state.issues.length);
   const busy = phase !== "ready";
+  const state = useRef<HTMLParagraphElement>(null);
   if (phase === "gone") return null;
+
+  function retry() {
+    // The button goes away while it saves.
+    state.current?.focus();
+    void session.autosave.flush();
+  }
 
   return (
     <div className="sticky top-0 z-10 -mx-6 space-y-2 border-b bg-background px-6 py-3">
       <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
         {/* Always rendered, so that screen readers announce each change. */}
         <p
+          ref={state}
           role="status"
+          tabIndex={-1}
           data-testid="save-state"
           className={save === "failed" ? "text-destructive" : "text-muted-foreground"}
         >
@@ -41,7 +52,7 @@ export function EditorHeader({
         {save === "failed" && (
           <>
             <p className="min-w-0 text-muted-foreground wrap-anywhere">{saveError}</p>
-            <Button size="xs" variant="outline" onClick={() => void session.autosave.flush()}>
+            <Button size="xs" variant="outline" onClick={retry}>
               Tentar de novo
             </Button>
           </>

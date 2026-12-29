@@ -157,6 +157,24 @@ describe("salvamento automático", () => {
     expect(save).toHaveBeenCalledTimes(2);
   });
 
+  it("soltar depois de segurar espera quem ainda está digitando", async () => {
+    await autosave.hold();
+    type("Bia");
+    autosave.release();
+    expect(save).not.toHaveBeenCalled();
+    await wait(800);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("soltar salva o que o tempo já venceu", async () => {
+    await autosave.hold();
+    type("Bia");
+    await wait(800);
+    expect(save).not.toHaveBeenCalled();
+    autosave.release();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
   it("enquanto há mudança não salva, fechar a página pede confirmação", async () => {
     expect(leaving()).toBe(false);
     save.mockResolvedValueOnce({ ok: false, kind: "offline" });

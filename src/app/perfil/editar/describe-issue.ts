@@ -18,6 +18,10 @@ const LISTS: Record<string, string> = {
 const WORDS: Record<string, string> = {
   identity: "Dados pessoais",
   targets: "O que procuro",
+  bullets: "itens",
+  roles: "cargos",
+  cities: "cidades",
+  links: "links",
   translations: "",
   en: "em inglês",
   id: "id",

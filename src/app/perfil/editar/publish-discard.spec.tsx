@@ -8,6 +8,7 @@ import {
   name,
   publish,
   publishButton,
+  read,
   save,
   saveState,
   saved,
@@ -60,6 +61,14 @@ describe("pendências", () => {
     expect(list).toHaveTextContent("Experiência 1 (Nimbus), empresa: Preencha este campo.");
   });
 
+  it("fala de uma lista inteira no plural", async () => {
+    server.draft = view(sampleDraft(), [{ path: "experiences.0.bullets", message: "Preencha este campo." }]);
+    await setup();
+    expect(screen.getByRole("list", { name: "Pendências sem campo nesta tela" })).toHaveTextContent(
+      "Experiência 1 (Nimbus), itens: Preencha este campo.",
+    );
+  });
+
   it("publicar com pendência foca o primeiro campo e não publica", async () => {
     const { user } = await setup();
     await user.click(publishButton());
@@ -97,6 +106,19 @@ describe("salvar perfil", () => {
     await leave();
     await back();
     expect(button("Editar o perfil atual")).toBeInTheDocument();
+  });
+
+  it("uma leitura pedida antes de publicar não traz o rascunho de volta", async () => {
+    let answer!: () => void;
+    const old = view();
+    read.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = () => resolve({ ok: true, data: old }))),
+    );
+    const { user } = await setup();
+    await user.click(publishButton());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    await act(async () => answer());
+    expect(name()).toBeDisabled();
   });
 
   it("se o salvamento falha, não publica", async () => {

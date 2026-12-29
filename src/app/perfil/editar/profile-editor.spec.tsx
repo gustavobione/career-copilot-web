@@ -44,6 +44,7 @@ describe("sem rascunho", () => {
     await user.click(button("Editar o perfil atual"));
     expect(start).toHaveBeenCalledExactlyOnceWith("PROFILE");
     expect(name()).toHaveValue("Ana Exemplo");
+    expect(name()).toHaveFocus();
   });
 
   it("sem perfil, só importar", async () => {
@@ -86,6 +87,11 @@ describe("rascunho ilegível ou API fora do ar", () => {
 });
 
 describe("edição", () => {
+  it("um rascunho recém-carregado já está salvo", async () => {
+    await setup();
+    expect(saveState()).toHaveTextContent("Rascunho salvo");
+  });
+
   it("salva sozinho e, ao recarregar a página, o rascunho volta", async () => {
     const { user, unmount } = await setup();
     await user.type(name(), " Souza");
@@ -103,6 +109,8 @@ describe("edição", () => {
     await user.type(name(), "!");
     await waitFor(() => expect(saveState()).toHaveTextContent("Não consegui salvar"), { timeout: 3000 });
     await user.click(button("Tentar de novo"));
+    // The button goes away: the focus stays on what it was about.
+    expect(saveState()).toHaveFocus();
     await saved();
     expect(save).toHaveBeenCalledTimes(2);
   });

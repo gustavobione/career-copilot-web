@@ -10,7 +10,6 @@ import type { Issue } from "@/components/profile-editor/issues";
 import { LanguagesSection } from "@/components/profile-editor/languages-section";
 import { TargetsSection } from "@/components/profile-editor/targets-section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { buttonVariants } from "@/components/ui/button";
 
 /** The draft being reviewed. A new section goes in the fieldset, in the profile's order. */
 export function DraftForm({ session }: { session: EditorSession }) {
@@ -47,13 +46,14 @@ export function DraftForm({ session }: { session: EditorSession }) {
     <div ref={form} className="space-y-4">
       <EditorHeader session={session} onMissing={goToMissing} onPublish={publish} />
 
+      {/* On top, wherever the owner was typing. */}
       {phase === "gone" && (
-        <Alert variant="destructive">
-          <AlertDescription className="space-y-2">
+        <Alert variant="destructive" className="sticky top-0 z-10">
+          <AlertDescription>
             <p>Este rascunho não existe mais: ele foi salvo ou descartado.</p>
-            <Link href="/perfil" className={buttonVariants({ variant: "outline" })}>
-              Ir para o perfil
-            </Link>
+            <p>
+              <Link href="/perfil">Ir para o perfil</Link>
+            </p>
           </AlertDescription>
         </Alert>
       )}
