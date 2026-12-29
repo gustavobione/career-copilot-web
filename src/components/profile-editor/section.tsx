@@ -28,7 +28,8 @@ export function Item({ list, legend, children }: { list: ListPath; legend: strin
 
 /**
  * Removing from a list without losing the keyboard focus. `ref` goes around the list and
- * its add button, marked `data-add`; each item is marked `data-item`, as `Item` does.
+ * its add button; the button is marked `data-add` and each item `data-item`, as `Item` does,
+ * both with the list's path, so that lists inside other lists do not mix.
  */
 export function useRemoval(list: ListPath) {
   const { store } = useEditor();
@@ -38,7 +39,7 @@ export function useRemoval(list: ListPath) {
     const next = ref.current?.querySelectorAll(`[data-item="${list.join(".")}"]`)[index];
     const target = next
       ? next.querySelector<HTMLElement>("input, select, textarea, button")
-      : ref.current?.querySelector<HTMLElement>("[data-add]");
+      : ref.current?.querySelector<HTMLElement>(`[data-add="${list.join(".")}"]`);
     target?.focus();
   }
   return { ref, remove };

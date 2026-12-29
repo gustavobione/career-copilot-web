@@ -69,6 +69,14 @@ describe("pendências", () => {
     );
   });
 
+  it("a pendência numa posição de uma lista vai para o campo da lista", async () => {
+    server.draft = view(sampleDraft(), [{ path: "targets.contracts.0", message: "Confira." }]);
+    const { user } = await setup();
+    expect(screen.queryByRole("list", { name: "Pendências sem campo nesta tela" })).not.toBeInTheDocument();
+    await user.click(button("Falta 1 campo"));
+    expect(screen.getByRole("checkbox", { name: "CLT" })).toHaveFocus();
+  });
+
   it("publicar com pendência foca o primeiro campo e não publica", async () => {
     const { user } = await setup();
     await user.click(publishButton());
@@ -148,6 +156,8 @@ describe("salvar perfil", () => {
     const { user } = await setup();
     await user.click(publishButton());
     expect(await screen.findByRole("alert")).toHaveTextContent("Não deu para salvar.");
+    // In the bar that stays on top, next to the buttons.
+    expect(screen.getByRole("alert").closest("[data-header]")).toContainElement(publishButton());
     expect(publishButton()).not.toHaveAttribute("aria-disabled", "true");
   });
 });
@@ -163,6 +173,14 @@ describe("descartar", () => {
     );
     await user.click(dialog().getByRole("button", { name: "Cancelar" }));
     expect(discard).not.toHaveBeenCalled();
+  });
+
+  it("esconder a tela fecha a pergunta", async () => {
+    const { user, leave, back } = await setup();
+    await user.click(button("Descartar rascunho"));
+    await leave();
+    await back();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("descarta, vai para o perfil e nada mais salva", async () => {

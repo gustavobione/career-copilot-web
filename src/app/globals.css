@@ -138,6 +138,18 @@
   --sidebar-ring: var(--color-blue-400);
 }
 
+/* Campos da edição do perfil (`data-path`). */
+[data-path] {
+  /* Abaixo do topo fixo, quando o foco rola até ele. */
+  scroll-margin-top: 10rem;
+}
+
+/* O anel vermelho da pendência esconde o do foco: pelo teclado, ganha também um contorno. */
+[data-path][aria-invalid="true"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

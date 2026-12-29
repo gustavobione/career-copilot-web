@@ -41,7 +41,7 @@ export function LanguagesSection() {
             </Button>
           </Item>
         ))}
-        <Button data-add variant="outline" onClick={add}>
+        <Button data-add={LIST.join(".")} variant="outline" onClick={add}>
           Adicionar idioma
         </Button>
       </div>

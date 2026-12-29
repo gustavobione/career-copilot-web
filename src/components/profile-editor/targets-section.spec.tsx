@@ -1,6 +1,7 @@
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { TargetsSection } from "@/components/profile-editor/targets-section";
+import { view } from "@/components/profile-editor/test-data";
 import { renderEditor } from "@/components/profile-editor/test-render";
 
 afterEach(cleanup);
@@ -10,6 +11,19 @@ const button = (name: string) => screen.getByRole("button", { name });
 const checkbox = (name: string) => screen.getByRole("checkbox", { name });
 
 describe("o que procuro", () => {
+  it.each([
+    ["targets.roles", () => textbox("Cargo")],
+    ["targets.roles.1", () => textbox("Cargo")],
+    ["targets.cities", () => textbox("Cidade")],
+    ["targets.contracts.0", () => checkbox("CLT")],
+    ["targets.workModels", () => checkbox("Remoto")],
+  ])("a pendência em %s é do campo da lista", (path, control) => {
+    renderEditor(<TargetsSection />, view(undefined, [{ path, message: "Confira a lista." }]));
+    expect(control()).toHaveAttribute("data-path", path.replace(/\.\d+$/, ""));
+    expect(control()).toHaveAttribute("aria-invalid", "true");
+    expect(control()).toHaveAccessibleDescription("Confira a lista.");
+  });
+
   it("adiciona cargo pelo botão e cidade por Enter", async () => {
     const { user, profile } = renderEditor(<TargetsSection />);
     await user.type(textbox("Cargo"), " Back-end ");

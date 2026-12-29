@@ -32,7 +32,7 @@ export function IdentitySection() {
           </Item>
         ))}
         <Button
-          data-add
+          data-add={LINKS.join(".")}
           variant="outline"
           onClick={() => store.dispatch({ type: "add", list: LINKS, item: { label: "", url: "" } })}
         >
